@@ -1,0 +1,404 @@
+import { useState, type FormEvent } from 'react';
+import {
+  Clock,
+  Loader2,
+  Lock,
+  MessageSquareText,
+  PlayCircle,
+  PlusCircle,
+  Power,
+  Send,
+  Unlock,
+} from 'lucide-react';
+import {
+  formatWatchedSummary,
+  getVietnamDateKey,
+} from '../../data/mockData';
+import { callAddBonusMinutes, sendTvCommand } from '../../lib/supabase';
+import type { DailyUsageRow, HouseholdConfig } from '../../types/tv';
+
+interface DashboardTabProps {
+  household: HouseholdConfig;
+  usage: DailyUsageRow | null;
+  isDemoMode?: boolean;
+  onUsageUpdated: (usage: DailyUsageRow) => void;
+  onNotify: (message: string, isError?: boolean) => void;
+}
+
+const QUICK_MESSAGES = [
+  'Đến giờ học bài rồi!',
+  'Ăn cơm thôi con!',
+  'Nghỉ mắt 10 phút nhé!',
+  'Đi ngủ thôi!',
+];
+
+export function DashboardTab({
+  household,
+  usage,
+  isDemoMode = false,
+  onUsageUpdated,
+  onNotify,
+}: DashboardTabProps) {
+  const [customMessage, setCustomMessage] = useState('');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [confirmPowerOff, setConfirmPowerOff] = useState(false);
+
+  const watchedSeconds = usage?.watched_seconds ?? 0;
+  const bonusMinutes = usage?.bonus_minutes ?? 0;
+  const totalLimitMinutes = household.daily_limit_minutes + bonusMinutes;
+  const totalLimitSeconds = totalLimitMinutes * 60;
+  const remainingMinutes = Math.max(
+    0,
+    Math.ceil((totalLimitSeconds - watchedSeconds) / 60),
+  );
+  const progressPercent =
+    totalLimitSeconds > 0
+      ? Math.min(100, Math.round((watchedSeconds / totalLimitSeconds) * 100))
+      : 100;
+
+  const progressColor =
+    progressPercent >= 90
+      ? 'bg-red-500'
+      : progressPercent >= 70
+        ? 'bg-amber-500'
+        : 'bg-emerald-500';
+
+  const handleAddBonus = async (minutes: number) => {
+    if (isDemoMode) {
+      onUsageUpdated({
+        household_id: household.id,
+        usage_date: getVietnamDateKey(),
+        watched_seconds: watchedSeconds,
+        bonus_minutes: bonusMinutes + minutes,
+      });
+      onNotify(`[Demo] Đã cộng thêm +${minutes} phút!`);
+      return;
+    }
+
+    setBusyAction(`bonus-${minutes}`);
+    try {
+      const updated = await callAddBonusMinutes({
+        householdId: household.id,
+        usageDate: getVietnamDateKey(),
+        minutes,
+      });
+      onUsageUpdated(updated);
+      await sendTvCommand(household.id, 'add_bonus', { minutes });
+      onNotify(`Đã cộng thêm +${minutes} phút và đồng bộ lên TV!`);
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : 'Không thể cộng thêm phút.',
+        true,
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleLockNow = async () => {
+    if (isDemoMode) {
+      onNotify('[Demo] Đã gửi lệnh khóa cứng màn hình đỏ lên TV!');
+      return;
+    }
+    setBusyAction('lock');
+    try {
+      await sendTvCommand(household.id, 'lock_now');
+      onNotify('Đã gửi lệnh khóa cứng màn hình đỏ lên TV!');
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : 'Gửi lệnh khóa thất bại.',
+        true,
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleUnlock = async () => {
+    if (isDemoMode) {
+      onNotify('[Demo] Đã gửi lệnh mở khóa TV từ xa!');
+      return;
+    }
+    setBusyAction('unlock');
+    try {
+      await sendTvCommand(household.id, 'unlock');
+      onNotify('Đã gửi lệnh mở khóa TV từ xa!');
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : 'Gửi lệnh mở khóa thất bại.',
+        true,
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePowerOff = async () => {
+    if (!confirmPowerOff) {
+      setConfirmPowerOff(true);
+      window.setTimeout(() => setConfirmPowerOff(false), 5000);
+      return;
+    }
+
+    setConfirmPowerOff(false);
+    if (isDemoMode) {
+      onNotify('[Demo] Đã gửi lệnh tắt TV (đếm ngược 5 giây trên TV)!');
+      return;
+    }
+    setBusyAction('power');
+    try {
+      await sendTvCommand(household.id, 'power_off');
+      onNotify('Đã gửi lệnh tắt nguồn TV (đếm ngược 5 giây trên TV)!');
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : 'Gửi lệnh tắt TV thất bại.',
+        true,
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const sendMessageText = async (text: string) => {
+    const cleaned = text.trim();
+    if (!cleaned) return;
+
+    if (isDemoMode) {
+      setCustomMessage('');
+      onNotify(`[Demo] Đã gửi lên TV: "${cleaned}"`);
+      return;
+    }
+
+    setBusyAction('message');
+    try {
+      await sendTvCommand(household.id, 'message', { text: cleaned });
+      setCustomMessage('');
+      onNotify(`Đã gửi lên TV: "${cleaned}"`);
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : 'Không gửi được tin nhắn.',
+        true,
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleFormSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void sendMessageText(customMessage);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Thẻ Tiến độ xem hôm nay + Video bé đang xem */}
+      <section className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <Clock className="h-4 w-4 text-indigo-600" />
+              <span>Thời gian xem hôm nay</span>
+            </div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-3xl font-extrabold text-slate-900 tabular-nums">
+                {formatWatchedSummary(watchedSeconds)}
+              </span>
+              <span className="text-base font-semibold text-slate-500">
+                / {totalLimitMinutes} phút
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-indigo-50 border border-indigo-100 px-3.5 py-2 text-right">
+            <div className="text-[11px] font-bold uppercase text-indigo-600">
+              Còn lại
+            </div>
+            <div className="text-xl font-extrabold text-indigo-700 tabular-nums">
+              {remainingMinutes}p
+            </div>
+          </div>
+        </div>
+
+        {/* Thanh tiến độ */}
+        <div className="space-y-1.5">
+          <div className="h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${progressColor}`}
+              style={{
+                width: `${Math.max(progressPercent, watchedSeconds > 0 ? 4 : 0)}%`,
+              }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>
+              Hạn mức gốc: {household.daily_limit_minutes}p
+              {bonusMinutes > 0 && (
+                <span className="ml-1.5 font-bold text-emerald-600">
+                  (+{bonusMinutes}p thưởng)
+                </span>
+              )}
+            </span>
+            <span className="tabular-nums font-bold text-slate-700">
+              {progressPercent}%
+            </span>
+          </div>
+        </div>
+
+        {/* Video bé đang xem */}
+        <div className="flex items-center gap-3 rounded-2xl bg-slate-50 border border-slate-200/80 px-4 py-3">
+          <PlayCircle className="h-6 w-6 shrink-0 text-sky-600" />
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              Video bé đang xem
+            </div>
+            <div className="text-sm font-bold text-slate-800 truncate">
+              {household.current_video_title || 'Bé đang ở màn hình chọn video'}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Nút điều khiển nhanh 1 tay */}
+      <section className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-3.5">
+        <h2 className="text-base font-extrabold text-slate-900">
+          Điều khiển nhanh TV
+        </h2>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleAddBonus(15)}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 active:scale-[0.98] border border-emerald-200 py-4 px-3 text-emerald-800 font-extrabold transition disabled:opacity-50"
+          >
+            {busyAction === 'bonus-15' ? (
+              <Loader2 className="h-6 w-6 animate-spin" />
+            ) : (
+              <PlusCircle className="h-6 w-6 text-emerald-600" />
+            )}
+            <span className="text-base">+15 phút</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleAddBonus(30)}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-sky-50 hover:bg-sky-100 active:scale-[0.98] border border-sky-200 py-4 px-3 text-sky-800 font-extrabold transition disabled:opacity-50"
+          >
+            {busyAction === 'bonus-30' ? (
+              <Loader2 className="h-6 w-6 animate-spin" />
+            ) : (
+              <PlusCircle className="h-6 w-6 text-sky-600" />
+            )}
+            <span className="text-base">+30 phút</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleLockNow()}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-amber-50 hover:bg-amber-100 active:scale-[0.98] border border-amber-200 py-4 px-3 text-amber-900 font-extrabold transition disabled:opacity-50"
+          >
+            {busyAction === 'lock' ? (
+              <Loader2 className="h-6 w-6 animate-spin" />
+            ) : (
+              <Lock className="h-6 w-6 text-amber-600" />
+            )}
+            <span className="text-base">Khóa TV ngay</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handlePowerOff()}
+            className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl active:scale-[0.98] border py-4 px-3 font-extrabold transition disabled:opacity-50 ${
+              confirmPowerOff
+                ? 'bg-red-600 border-red-700 text-white'
+                : 'bg-red-50 hover:bg-red-100 border-red-200 text-red-800'
+            }`}
+          >
+            {busyAction === 'power' ? (
+              <Loader2 className="h-6 w-6 animate-spin" />
+            ) : (
+              <Power
+                className={`h-6 w-6 ${
+                  confirmPowerOff ? 'text-white' : 'text-red-600'
+                }`}
+              />
+            )}
+            <span className="text-base">
+              {confirmPowerOff ? 'Bấm lại để tắt!' : 'Tắt TV'}
+            </span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          disabled={busyAction !== null}
+          onClick={() => void handleUnlock()}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 py-3 text-sm font-bold text-slate-700 transition disabled:opacity-50"
+        >
+          {busyAction === 'unlock' ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Unlock className="h-4 w-4 text-slate-600" />
+          )}
+          <span>Mở khóa màn hình đỏ từ xa</span>
+        </button>
+      </section>
+
+      {/* 3. Gửi tin nhắn lên TV */}
+      <section className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-4">
+        <div className="flex items-center gap-2">
+          <MessageSquareText className="h-5 w-5 text-indigo-600" />
+          <h2 className="text-base font-extrabold text-slate-900">
+            Nhắn tin lên màn hình TV
+          </h2>
+        </div>
+
+        <form onSubmit={handleFormSubmit} className="flex gap-2">
+          <input
+            type="text"
+            placeholder="Nhập lời nhắn cho bé..."
+            value={customMessage}
+            onChange={(e) => setCustomMessage(e.target.value)}
+            maxLength={140}
+            className="flex-1 rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15"
+          />
+          <button
+            type="submit"
+            disabled={busyAction !== null || !customMessage.trim()}
+            className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition"
+          >
+            {busyAction === 'message' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+            <span>Gửi</span>
+          </button>
+        </form>
+
+        {/* 4 nút gửi nhanh 1 chạm */}
+        <div className="space-y-2">
+          <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
+            Gửi nhanh 1 chạm
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {QUICK_MESSAGES.map((msg) => (
+              <button
+                key={msg}
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => void sendMessageText(msg)}
+                className="rounded-2xl bg-indigo-50/80 hover:bg-indigo-100 active:scale-[0.98] border border-indigo-200/80 px-3 py-3 text-left text-sm font-bold text-indigo-900 transition disabled:opacity-50"
+              >
+                {msg}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,4 @@
+# Copy file này thành .dev.vars khi chạy local (wrangler dev)
+# Khi deploy production dùng lệnh: wrangler secret put SMARTTHINGS_PAT
+SMARTTHINGS_PAT=
+WORKER_SECRET=change-me-in-production

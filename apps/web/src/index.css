@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: #0b1220;
+    color: #ffffff;
+  }
+
+  /* Prevent default browser outline from competing with our custom TV yellow focus ring */
+  *:focus {
+    outline: none;
+  }
+}
+
+@layer components {
+  /* Standard high-contrast 10-foot TV D-Pad focus ring (visible from 3m) */
+  .tv-focus-active {
+    @apply ring-4 ring-yellow-400 scale-105 z-20 transition-transform duration-150;
+  }
+
+  .tv-focus-idle {
+    @apply transition-transform duration-150;
+  }
+
+  /* Tỷ lệ 16:9 tương thích 100% Samsung Tizen Chromium 69+ (không phụ thuộc CSS aspect-ratio Chrome 88+) */
+  .tv-aspect-video {
+    position: relative;
+    width: 100%;
+    height: 0;
+    padding-bottom: 56.25%;
+  }
+
+  .tv-aspect-video > img {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+/* Custom sleek dark scrollbar for TV lists */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b1220;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2b3c60;
+  border-radius: 9999px;
+}
+
+@keyframes tv-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-8px); }
+  80% { transform: translateX(8px); }
+}
+
+.animate-tv-shake {
+  animation: tv-shake 0.35s ease-in-out;
+}

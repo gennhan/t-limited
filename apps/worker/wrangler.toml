@@ -1,0 +1,21 @@
+name = "kidsafe-tv-worker"
+main = "src/index.ts"
+compatibility_date = "2026-12-17"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.05
+
+# Các biến nhạy cảm không khai báo trực tiếp trong wrangler.toml:
+# - Local dev: copy .dev.vars.example thành .dev.vars (SMARTTHINGS_PAT, WORKER_SECRET)
+# - Production:
+#     wrangler secret put SMARTTHINGS_PAT
+#     wrangler secret put WORKER_SECRET

@@ -1,0 +1,789 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BellRing,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Film,
+  KeyRound,
+  Loader2,
+  Play,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  Tv,
+  Youtube,
+} from 'lucide-react';
+import {
+  formatClockTime,
+  formatDurationSeconds,
+  formatPairingCode,
+  formatVietnameseDate,
+  formatWatchedSummary,
+} from '../../data/mockData';
+import { tvFocusClass, useSpatialNav } from '../../hooks/useSpatialNav';
+import type { LibraryProgressStore } from '../../lib/libraryProgress';
+import type {
+  HouseholdConfig,
+  LibraryEpisode,
+  LibraryLevel,
+  LibrarySeries,
+} from '../../types/tv';
+
+interface TvLibraryProps {
+  now: Date;
+  household: HouseholdConfig;
+  levels: LibraryLevel[];
+  selectedLevelId: string;
+  selectedSeriesId: string | null;
+  restoreFocusId?: string;
+  progressStore: LibraryProgressStore;
+  libraryLoading: boolean;
+  libraryError: string | null;
+  libraryOnlyMode: boolean;
+  isDemoMode: boolean;
+  watchedSeconds: number;
+  totalLimitMinutes: number;
+  bonusMinutes: number;
+  progressPercent: number;
+  navEnabled: boolean;
+  onSelectLevelChange: (levelId: string) => void;
+  onSelectSeriesChange: (seriesId: string | null) => void;
+  onFocusChange?: (focusId: string) => void;
+  onPlayEpisode: (series: LibrarySeries, episode: LibraryEpisode) => void;
+  onSwitchToYouTube: () => void;
+  onOpenTimetable: () => void;
+  onRefreshLibrary: () => void;
+  onTriggerSoftWarn: () => void;
+  onTriggerHardLock: () => void;
+  onOpenParentPin: () => void;
+  onRequestExit: () => void;
+}
+
+function SafeMediaThumb({
+  src,
+  alt,
+  fallbackText,
+  className,
+}: {
+  src: string;
+  alt: string;
+  fallbackText: string;
+  className: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    return (
+      <div
+        className={`${className} flex flex-col items-center justify-center bg-gradient-to-br from-indigo-900 via-slate-900 to-sky-950 text-sky-200 p-3 text-center`}
+      >
+        <Film className="h-10 w-10 mb-2 text-yellow-300" />
+        <span className="text-sm font-bold line-clamp-2">{fallbackText}</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+}
+
+export function TvLibrary({
+  now,
+  household,
+  levels,
+  selectedLevelId,
+  selectedSeriesId,
+  restoreFocusId,
+  progressStore,
+  libraryLoading,
+  libraryError,
+  libraryOnlyMode,
+  isDemoMode,
+  watchedSeconds,
+  totalLimitMinutes,
+  bonusMinutes,
+  progressPercent,
+  navEnabled,
+  onSelectLevelChange,
+  onSelectSeriesChange,
+  onFocusChange,
+  onPlayEpisode,
+  onSwitchToYouTube,
+  onOpenTimetable,
+  onRefreshLibrary,
+  onTriggerSoftWarn,
+  onTriggerHardLock,
+  onOpenParentPin,
+  onRequestExit,
+}: TvLibraryProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const activeLevel = useMemo(() => {
+    if (levels.length === 0) return null;
+    return levels.find((l) => l.id === selectedLevelId) ?? levels[0];
+  }, [levels, selectedLevelId]);
+
+  const activeSeries = useMemo(() => {
+    if (!selectedSeriesId || !activeLevel) return null;
+    return activeLevel.series.find((s) => s.id === selectedSeriesId) ?? null;
+  }, [activeLevel, selectedSeriesId]);
+
+  // Đồng bộ level hợp lệ nếu danh sách level thay đổi
+  useEffect(() => {
+    if (activeLevel && activeLevel.id !== selectedLevelId) {
+      onSelectLevelChange(activeLevel.id);
+    }
+  }, [activeLevel, selectedLevelId, onSelectLevelChange]);
+
+  const seriesResumeInfo = useMemo(() => {
+    if (!activeSeries || activeSeries.episodes.length === 0) return null;
+    const savedLast = progressStore.lastBySeries[activeSeries.id];
+    if (savedLast) {
+      const matched = activeSeries.episodes.find(
+        (ep) => ep.id === savedLast.episodeId,
+      );
+      if (matched) {
+        const epProg = progressStore.episodes[matched.id];
+        // Nếu tập vừa xem đã xong -> gợi ý tập kế tiếp
+        if (epProg?.completed) {
+          const idx = activeSeries.episodes.findIndex((e) => e.id === matched.id);
+          const nextEp =
+            idx >= 0 && idx + 1 < activeSeries.episodes.length
+              ? activeSeries.episodes[idx + 1]
+              : matched;
+          return { episode: nextEp, isResume: nextEp.id !== activeSeries.episodes[0].id };
+        }
+        return { episode: matched, isResume: true };
+      }
+    }
+    return { episode: activeSeries.episodes[0], isResume: false };
+  }, [activeSeries, progressStore]);
+
+  const defaultFocusId = useMemo(() => {
+    if (restoreFocusId) return restoreFocusId;
+    if (activeSeries) {
+      return 'series-resume-btn';
+    }
+    if (activeLevel && activeLevel.series.length > 0) {
+      return `series-${activeLevel.series[0].id}`;
+    }
+    return 'lib-header-refresh';
+  }, [restoreFocusId, activeSeries, activeLevel]);
+
+  const handleBackAction = () => {
+    if (activeSeries) {
+      const prevSeriesId = activeSeries.id;
+      onSelectSeriesChange(null);
+      onFocusChange?.(`series-${prevSeriesId}`);
+      return;
+    }
+    onRequestExit();
+  };
+
+  const { isFocused, getItemProps } = useSpatialNav({
+    containerRef,
+    enabled: navEnabled,
+    initialFocusId: defaultFocusId,
+    onBack: handleBackAction,
+    onFocusChange,
+    deps: [
+      activeLevel?.id,
+      activeSeries?.id,
+      levels.length,
+      libraryLoading,
+      navEnabled,
+    ],
+  });
+
+  const progressBarColor =
+    progressPercent >= 90
+      ? 'bg-red-500'
+      : progressPercent >= 70
+        ? 'bg-amber-400'
+        : 'bg-emerald-400';
+
+  const hasMediaServerUrl = Boolean((household.media_server_url ?? '').trim());
+
+  return (
+    <div
+      ref={containerRef}
+      className="min-h-screen flex flex-col justify-between bg-[#0b1220] text-white px-6 py-5 lg:px-10 lg:py-7 gap-6"
+    >
+      <div className="space-y-6">
+        {/* 1. HEADER */}
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#131d33] border border-[#273859] px-6 py-4">
+          <div className="flex items-center gap-5">
+            <div className="flex items-center gap-3">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-md">
+                <BookOpen className="h-8 w-8 text-white" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl font-extrabold tracking-tight text-white">
+                    {household.family_name}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {libraryOnlyMode ? 'CHỈ THƯ VIỆN' : 'LITTLE FOX'}
+                  </span>
+                </div>
+                <div className="text-sm lg:text-base text-slate-300 font-medium">
+                  {formatVietnameseDate(now)}
+                </div>
+              </div>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-2 rounded-2xl bg-[#0b1220] border border-[#273859] px-4 py-2">
+              <Clock className="h-6 w-6 text-emerald-400" />
+              <span className="text-3xl font-extrabold tabular-nums tracking-tight text-white">
+                {formatClockTime(now)}
+              </span>
+            </div>
+          </div>
+
+          {/* Tiến độ xem hôm nay */}
+          <div className="flex-1 min-w-[230px] max-w-md rounded-2xl bg-[#0b1220] border border-[#273859] px-4 py-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-sm lg:text-base font-semibold">
+              <span className="text-slate-300">Đã xem hôm nay</span>
+              <span className="tabular-nums text-white">
+                <span className="text-yellow-300 font-extrabold">
+                  {formatWatchedSummary(watchedSeconds)}
+                </span>{' '}
+                / {totalLimitMinutes} phút
+                {bonusMinutes > 0 && (
+                  <span className="ml-1.5 text-xs text-emerald-400 font-bold">
+                    (+{bonusMinutes}p)
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${progressBarColor}`}
+                style={{
+                  width: `${Math.max(progressPercent, watchedSeconds > 0 ? 3 : 0)}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Các nút thao tác nhanh trên Header */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Chỉ hiện nút chuyển YouTube khi library_only_mode === false */}
+            {!libraryOnlyMode && (
+              <button
+                type="button"
+                {...getItemProps(
+                  'lib-header-youtube',
+                  onSwitchToYouTube,
+                  'header',
+                )}
+                className={`flex items-center gap-2 rounded-2xl bg-red-600 px-5 py-3 text-lg font-extrabold text-white cursor-pointer ${tvFocusClass(
+                  isFocused('lib-header-youtube'),
+                )}`}
+              >
+                <Youtube className="h-5 w-5" />
+                <span>YouTube</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              {...getItemProps(
+                'lib-header-timetable',
+                onOpenTimetable,
+                'header',
+              )}
+              className={`flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-lg font-bold text-white cursor-pointer ${tvFocusClass(
+                isFocused('lib-header-timetable'),
+              )}`}
+            >
+              <CalendarDays className="h-5 w-5" />
+              <span>Thời khóa biểu</span>
+            </button>
+
+            <button
+              type="button"
+              {...getItemProps('lib-header-refresh', onRefreshLibrary, 'header')}
+              className={`flex items-center gap-2 rounded-2xl bg-[#1a2742] border border-[#324770] px-4 py-3 text-base lg:text-lg font-bold text-sky-200 cursor-pointer ${tvFocusClass(
+                isFocused('lib-header-refresh'),
+              )}`}
+            >
+              <RefreshCw
+                className={`h-5 w-5 ${libraryLoading ? 'animate-spin' : ''}`}
+              />
+              <span>Làm mới</span>
+            </button>
+
+            <button
+              type="button"
+              {...getItemProps(
+                'lib-header-test-soft',
+                onTriggerSoftWarn,
+                'header',
+              )}
+              className={`flex items-center gap-1.5 rounded-2xl bg-sky-700/90 border border-sky-400/40 px-4 py-3 text-base font-bold text-white cursor-pointer ${tvFocusClass(
+                isFocused('lib-header-test-soft'),
+              )}`}
+            >
+              <BellRing className="h-5 w-5 text-yellow-300" />
+              <span>F2</span>
+            </button>
+
+            <button
+              type="button"
+              {...getItemProps(
+                'lib-header-test-hard',
+                onTriggerHardLock,
+                'header',
+              )}
+              className={`flex items-center gap-1.5 rounded-2xl bg-red-800/90 border border-red-400/40 px-4 py-3 text-base font-bold text-white cursor-pointer ${tvFocusClass(
+                isFocused('lib-header-test-hard'),
+              )}`}
+            >
+              <ShieldAlert className="h-5 w-5 text-yellow-300" />
+              <span>F3</span>
+            </button>
+
+            <button
+              type="button"
+              {...getItemProps('lib-header-pin', onOpenParentPin, 'header')}
+              className={`flex items-center gap-2 rounded-2xl bg-[#1a2742] border border-[#324770] px-4 py-3 text-base lg:text-lg font-bold text-slate-100 cursor-pointer ${tvFocusClass(
+                isFocused('lib-header-pin'),
+              )}`}
+            >
+              <KeyRound className="h-5 w-5 text-yellow-300" />
+              <span>PIN</span>
+            </button>
+          </div>
+        </header>
+
+        {/* 2. TẦNG 1: THANH CHỌN LEVEL (Level 2 | Level 3 | Level 4 | Level 5) */}
+        {levels.length > 0 && (
+          <section aria-label="Chọn cấp độ Little Fox">
+            <div className="flex flex-wrap items-center gap-3">
+              {levels.map((level) => {
+                const active = activeLevel?.id === level.id;
+                const focusId = `level-${level.id}`;
+                return (
+                  <button
+                    key={level.id}
+                    type="button"
+                    {...getItemProps(
+                      focusId,
+                      () => {
+                        onSelectLevelChange(level.id);
+                        onSelectSeriesChange(null);
+                      },
+                      'levels',
+                    )}
+                    className={`rounded-2xl px-7 py-3.5 text-xl lg:text-2xl font-extrabold cursor-pointer border ${
+                      active
+                        ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                        : 'bg-[#131d33] text-slate-200 border-[#273859]'
+                    } ${tvFocusClass(isFocused(focusId))}`}
+                  >
+                    <span>{level.name}</span>
+                    <span
+                      className={`ml-2.5 text-base font-bold ${
+                        active ? 'text-slate-900' : 'text-slate-400'
+                      }`}
+                    >
+                      ({level.seriesCount})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 3. TRẠNG THÁI CHƯA CẤU HÌNH / ĐANG TẢI / LỖI / NỘI DUNG 2 CẤP (SERIES -> EPISODES) */}
+        {!hasMediaServerUrl ? (
+          <div className="rounded-3xl bg-[#131d33] border-2 border-emerald-500/40 p-10 text-center space-y-5">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-emerald-500/20 text-emerald-300">
+              <Smartphone className="h-11 w-11" />
+            </div>
+            <h2 className="text-3xl font-extrabold text-white">
+              Chưa cấu hình Ubuntu Media Server (Little Fox)
+            </h2>
+            <p className="mx-auto max-w-2xl text-xl text-slate-300 leading-relaxed">
+              Phụ huynh hãy mở <strong className="text-sky-300">/parent</strong>{' '}
+              trên điện thoại → tab <strong>Cài đặt</strong> → mục{' '}
+              <strong className="text-emerald-300">
+                Thư viện Video nội bộ &amp; Điều khiển LAN
+              </strong>{' '}
+              để điền Media Server URL và Media Token.
+            </p>
+            <div className="flex flex-wrap justify-center gap-4 pt-2">
+              <button
+                type="button"
+                {...getItemProps('lib-empty-refresh', onRefreshLibrary, 'series')}
+                className={`inline-flex items-center gap-3 rounded-2xl bg-yellow-400 px-8 py-4 text-2xl font-extrabold text-slate-950 cursor-pointer ${tvFocusClass(
+                  isFocused('lib-empty-refresh'),
+                )}`}
+              >
+                <RefreshCw className="h-6 w-6" />
+                <span>Kiểm tra lại kết nối</span>
+              </button>
+              {!libraryOnlyMode && (
+                <button
+                  type="button"
+                  {...getItemProps(
+                    'lib-empty-youtube',
+                    onSwitchToYouTube,
+                    'series',
+                  )}
+                  className={`inline-flex items-center gap-3 rounded-2xl bg-red-600 px-8 py-4 text-2xl font-extrabold text-white cursor-pointer ${tvFocusClass(
+                    isFocused('lib-empty-youtube'),
+                  )}`}
+                >
+                  <Youtube className="h-7 w-7" />
+                  <span>Sang YouTube Whitelist</span>
+                </button>
+              )}
+            </div>
+          </div>
+        ) : libraryError ? (
+          <div className="rounded-3xl bg-amber-950/40 border-2 border-amber-400/50 p-8 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <AlertTriangle className="h-10 w-10 text-amber-300 shrink-0" />
+              <div>
+                <div className="text-2xl font-extrabold text-white">
+                  Không kết nối được Kho Video Little Fox
+                </div>
+                <div className="text-lg text-amber-100 mt-1">{libraryError}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              {...getItemProps('lib-error-retry', onRefreshLibrary, 'series')}
+              className={`flex items-center gap-2 rounded-2xl bg-yellow-400 px-6 py-3.5 text-xl font-extrabold text-slate-950 cursor-pointer ${tvFocusClass(
+                isFocused('lib-error-retry'),
+              )}`}
+            >
+              <RefreshCw className="h-6 w-6" />
+              <span>Thử lại</span>
+            </button>
+          </div>
+        ) : libraryLoading && levels.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-4 py-16">
+            <Loader2 className="h-14 w-14 animate-spin text-emerald-400" />
+            <div className="text-2xl font-bold text-slate-200">
+              Đang tải Thư viện Little Fox từ Ubuntu Server...
+            </div>
+          </div>
+        ) : activeSeries ? (
+          /* TẦNG 3: DANH SÁCH TẬP TRONG BỘ TRUYỆN ĐÃ CHỌN */
+          <section aria-label={`Danh sách tập ${activeSeries.name}`} className="space-y-6">
+            {/* Hero bộ truyện + nút Xem tiếp & Quay lại */}
+            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 rounded-3xl bg-[#131d33] border-2 border-emerald-500/35 p-6">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 min-w-0">
+                <SafeMediaThumb
+                  src={activeSeries.coverUrl}
+                  alt={activeSeries.name}
+                  fallbackText={activeSeries.name}
+                  className="w-56 h-[126px] shrink-0 rounded-2xl object-cover border border-slate-700"
+                />
+                <div className="space-y-2 min-w-0">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 border border-emerald-400/35 px-3.5 py-1 text-sm font-bold text-emerald-300">
+                    <span>{activeSeries.levelName}</span>
+                    <span>•</span>
+                    <span>{activeSeries.episodeCount} tập</span>
+                  </div>
+                  <h2 className="text-3xl lg:text-4xl font-extrabold text-white">
+                    {activeSeries.name}
+                  </h2>
+                  <div className="text-lg text-slate-300 font-medium">
+                    Đã xem hoàn thành:{' '}
+                    <strong className="text-emerald-300">
+                      {
+                        activeSeries.episodes.filter(
+                          (ep) => progressStore.episodes[ep.id]?.completed,
+                        ).length
+                      }
+                    </strong>{' '}
+                    / {activeSeries.episodeCount} tập
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                {seriesResumeInfo && (
+                  <button
+                    type="button"
+                    {...getItemProps(
+                      'series-resume-btn',
+                      () =>
+                        onPlayEpisode(activeSeries, seriesResumeInfo.episode),
+                      'series-actions',
+                    )}
+                    className={`flex items-center gap-2.5 rounded-2xl bg-yellow-400 px-7 py-4 text-xl lg:text-2xl font-extrabold text-slate-950 cursor-pointer ${tvFocusClass(
+                      isFocused('series-resume-btn'),
+                    )}`}
+                  >
+                    <Play className="h-7 w-7 fill-current" />
+                    <span>
+                      {seriesResumeInfo.isResume ? 'Xem tiếp' : 'Xem từ đầu'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  {...getItemProps(
+                    'series-back-btn',
+                    handleBackAction,
+                    'series-actions',
+                  )}
+                  className={`flex items-center gap-2 rounded-2xl bg-[#1a2742] border border-slate-600 px-6 py-4 text-xl font-bold text-white cursor-pointer ${tvFocusClass(
+                    isFocused('series-back-btn'),
+                  )}`}
+                >
+                  <ArrowLeft className="h-6 w-6" />
+                  <span>Các bộ truyện</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Lưới các tập trong bộ truyện */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              {activeSeries.episodes.map((episode, idx) => {
+                const focusId = `ep-${episode.id}`;
+                const focused = isFocused(focusId);
+                const epProg = progressStore.episodes[episode.id];
+                const isCompleted = Boolean(epProg?.completed);
+                const inProgress =
+                  !isCompleted && Boolean(epProg && epProg.currentTime > 5);
+                const pct =
+                  epProg && epProg.duration > 0
+                    ? Math.min(
+                        100,
+                        Math.round((epProg.currentTime / epProg.duration) * 100),
+                      )
+                    : 0;
+
+                return (
+                  <button
+                    key={episode.id}
+                    type="button"
+                    {...getItemProps(
+                      focusId,
+                      () => onPlayEpisode(activeSeries, episode),
+                      'episodes',
+                    )}
+                    className={`flex flex-col overflow-hidden rounded-3xl bg-[#131d33] border-2 text-left cursor-pointer ${
+                      focused
+                        ? 'border-yellow-400 bg-[#1a2742]'
+                        : isCompleted
+                          ? 'border-emerald-500/50'
+                          : 'border-[#243452]'
+                    } ${tvFocusClass(focused)}`}
+                  >
+                    {/* Thumbnail 16:9 dùng pb-[56.25%] chuẩn Chromium 85 */}
+                    <div className="relative w-full pb-[56.25%] overflow-hidden bg-slate-900">
+                      <SafeMediaThumb
+                        src={episode.thumbUrl}
+                        alt={episode.title}
+                        fallbackText={episode.title}
+                        className="absolute top-0 right-0 bottom-0 left-0 h-full w-full object-cover"
+                      />
+
+                      <span className="absolute left-3 top-3 rounded-lg bg-slate-950/85 px-2.5 py-1 text-xs font-extrabold text-sky-300 border border-sky-400/30">
+                        Tập {idx + 1}
+                      </span>
+
+                      {isCompleted && (
+                        <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow">
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>Đã xem</span>
+                        </span>
+                      )}
+
+                      {inProgress && epProg && (
+                        <span className="absolute right-3 top-3 rounded-full bg-yellow-400 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow">
+                          Xem tiếp {formatDurationSeconds(epProg.currentTime)}
+                        </span>
+                      )}
+
+                      {focused && (
+                        <div className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center bg-black/30">
+                          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-yellow-400 text-slate-950 shadow-lg">
+                            <Play className="h-8 w-8 fill-current ml-1" />
+                          </div>
+                        </div>
+                      )}
+
+                      {inProgress && pct > 0 && (
+                        <div className="absolute bottom-0 left-0 right-0 h-2 bg-black/70">
+                          <div
+                            className="h-full bg-yellow-400"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-4 lg:p-5 space-y-1.5">
+                      <h3 className="text-xl font-bold leading-snug text-white line-clamp-2">
+                        {episode.title}
+                      </h3>
+                      <div className="text-sm text-slate-400 font-medium">
+                        {isCompleted
+                          ? 'Đã hoàn thành • Nhấn Enter để xem lại'
+                          : inProgress
+                            ? 'Đang xem dở • Nhấn Enter để tiếp tục'
+                            : 'Chưa xem'}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : (
+          /* TẦNG 2: LƯỚI BỘ TRUYỆN (SERIES) CỦA LEVEL ĐANG CHỌN */
+          <section aria-label="Danh sách bộ truyện Little Fox" className="space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-2xl lg:text-3xl font-extrabold text-white">
+                {activeLevel
+                  ? `Bộ truyện ${activeLevel.name}`
+                  : 'Kho truyện Little Fox'}
+              </h2>
+              <span className="rounded-xl bg-[#131d33] border border-[#273859] px-4 py-1.5 text-base font-semibold text-emerald-300">
+                {activeLevel?.series.length ?? 0} bộ truyện • Nội bộ siêu mượt
+              </span>
+            </div>
+
+            {!activeLevel || activeLevel.series.length === 0 ? (
+              <div className="rounded-3xl bg-[#131d33] border border-[#273859] p-10 text-center text-xl text-slate-300">
+                Chưa có bộ truyện nào trong thư mục cấp độ này.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {activeLevel.series.map((series) => {
+                  const focusId = `series-${series.id}`;
+                  const focused = isFocused(focusId);
+                  const watchedCount = series.episodes.filter(
+                    (ep) => progressStore.episodes[ep.id]?.completed,
+                  ).length;
+                  const hasResume = Boolean(progressStore.lastBySeries[series.id]);
+                  const allWatched =
+                    series.episodeCount > 0 && watchedCount >= series.episodeCount;
+
+                  return (
+                    <button
+                      key={series.id}
+                      type="button"
+                      {...getItemProps(
+                        focusId,
+                        () => {
+                          onSelectSeriesChange(series.id);
+                          onFocusChange?.('series-resume-btn');
+                        },
+                        'series',
+                      )}
+                      className={`flex flex-col overflow-hidden rounded-3xl bg-[#131d33] border-2 text-left cursor-pointer ${
+                        focused
+                          ? 'border-yellow-400 bg-[#1a2742]'
+                          : 'border-[#243452]'
+                      } ${tvFocusClass(focused)}`}
+                    >
+                      {/* Ảnh bìa 16:9 dùng pb-[56.25%] chuẩn Chromium 85 */}
+                      <div className="relative w-full pb-[56.25%] overflow-hidden bg-slate-900">
+                        <SafeMediaThumb
+                          src={series.coverUrl}
+                          alt={series.name}
+                          fallbackText={series.name}
+                          className="absolute top-0 right-0 bottom-0 left-0 h-full w-full object-cover"
+                        />
+
+                        <span className="absolute left-3 top-3 rounded-lg bg-slate-950/85 px-2.5 py-1 text-xs font-extrabold text-emerald-300 border border-emerald-400/35">
+                          {series.levelName}
+                        </span>
+
+                        <span className="absolute bottom-3 right-3 rounded-lg bg-black/85 px-3 py-1 text-sm font-extrabold text-white">
+                          {series.episodeCount} tập
+                        </span>
+
+                        {allWatched ? (
+                          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-extrabold text-slate-950">
+                            <CheckCircle2 className="h-4 w-4" />
+                            <span>Hoàn thành</span>
+                          </span>
+                        ) : hasResume ? (
+                          <span className="absolute right-3 top-3 rounded-full bg-yellow-400 px-2.5 py-1 text-xs font-extrabold text-slate-950">
+                            Đang xem dở
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="p-4 lg:p-5 space-y-2">
+                        <h3 className="text-xl lg:text-2xl font-extrabold leading-snug text-white line-clamp-2">
+                          {series.name}
+                        </h3>
+                        <div className="flex items-center justify-between text-base text-slate-300">
+                          <span className="font-semibold text-emerald-300">
+                            Đã xem {watchedCount}/{series.episodeCount} tập
+                          </span>
+                          <Tv className="h-5 w-5 text-slate-500" />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      {/* Footer hướng dẫn SolarCell Remote */}
+      <footer className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#111a2e] border border-[#22314f] px-5 py-3 text-sm lg:text-base text-slate-300">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <span>
+            <kbd className="rounded bg-slate-800 px-2 py-0.5 font-mono text-yellow-300">
+              ▲ ▼ ◄ ►
+            </kbd>{' '}
+            Di chuyển
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-800 px-2 py-0.5 font-mono text-yellow-300">
+              OK / Enter
+            </kbd>{' '}
+            Mở bộ truyện / Phát tập
+          </span>
+          <span>
+            <kbd className="rounded bg-slate-800 px-2 py-0.5 font-mono text-yellow-300">
+              Return / Esc
+            </kbd>{' '}
+            {activeSeries ? 'Quay lại bộ truyện' : 'Thoát (cần PIN)'}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-slate-400">
+          {!isDemoMode && household.pairing_code && (
+            <span>
+              Mã TV:{' '}
+              <strong className="font-mono text-yellow-300">
+                {formatPairingCode(household.pairing_code)}
+              </strong>
+            </span>
+          )}
+          <span>Kho nội bộ Ubuntu LAN • H.264/AAC</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

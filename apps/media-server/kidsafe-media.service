@@ -1,0 +1,19 @@
+[Unit]
+Description=KidSafe TV Local Media Server & Samsung TV LAN Controller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/kidsafe-tv/apps/media-server
+EnvironmentFile=/opt/kidsafe-tv/apps/media-server/.env
+ExecStart=/usr/bin/node /opt/kidsafe-tv/apps/media-server/dist/index.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

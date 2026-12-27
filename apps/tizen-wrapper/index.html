@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, initial-scale=1.0" />
+  <title>KidSafe TV</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0b1220;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    .wrap {
+      width: 100%;
+      height: 100%;
+      display: table;
+      text-align: center;
+    }
+    .inner {
+      display: table-cell;
+      vertical-align: middle;
+      padding: 48px;
+    }
+    .logo {
+      width: 140px;
+      height: 140px;
+      border-radius: 32px;
+      margin-bottom: 24px;
+    }
+    .title {
+      font-size: 48px;
+      font-weight: 800;
+      margin: 0 0 14px 0;
+      letter-spacing: -0.02em;
+    }
+    .status {
+      font-size: 28px;
+      color: #cbd5e1;
+      margin: 0 auto 28px auto;
+      max-width: 960px;
+      line-height: 1.45;
+    }
+    .btn {
+      display: none;
+      margin: 12px auto 0 auto;
+      padding: 18px 42px;
+      font-size: 26px;
+      font-weight: 800;
+      color: #0b1220;
+      background-color: #facc15;
+      border: 4px solid #fef08a;
+      border-radius: 18px;
+      cursor: pointer;
+    }
+    .btn.visible {
+      display: inline-block;
+    }
+    .hint {
+      margin-top: 28px;
+      font-size: 20px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="inner">
+      <img class="logo" src="icon.png" alt="KidSafe TV" />
+      <h1 class="title">KidSafe TV</h1>
+      <p id="status" class="status">Đang kết nối tới ứng dụng xem video an toàn...</p>
+      <button id="retryBtn" class="btn" type="button">Thử kết nối lại (OK / Enter)</button>
+      <div class="hint">Samsung Tizen Smart TV Wrapper v1.0</div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // THAY ĐỔI URL BÊN DƯỚI THÀNH DOMAIN HTTPS ĐÃ DEPLOY CỦA BẠN TRƯỚC KHI ĐÓNG GÓI .WGT
+    // Ví dụ: 'https://kidsafe-tv.pages.dev/tv'
+    // =========================================================================
+    var APP_URL = 'https://YOUR_DEPLOYED_DOMAIN.pages.dev/tv';
+
+    var statusEl = document.getElementById('status');
+    var retryBtn = document.getElementById('retryBtn');
+
+    // 1. Đăng ký phím cứng Remote Samsung (tương thích Tizen 5.0 - 9.0, thuần ES5)
+    function registerSamsungKeys() {
+      var keys = [
+        '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+        'MediaPlayPause', 'MediaPlay', 'MediaPause',
+        'MediaRewind', 'MediaFastForward',
+        'ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue'
+      ];
+      try {
+        if (window.tizen && window.tizen.tvinputdevice) {
+          if (typeof window.tizen.tvinputdevice.registerKeyBatch === 'function') {
+            window.tizen.tvinputdevice.registerKeyBatch(keys);
+          } else if (typeof window.tizen.tvinputdevice.registerKey === 'function') {
+            for (var i = 0; i < keys.length; i++) {
+              try {
+                window.tizen.tvinputdevice.registerKey(keys[i]);
+              } catch (innerErr) {}
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    function showError(msg) {
+      statusEl.textContent = msg;
+      retryBtn.className = 'btn visible';
+    }
+
+    function launchApp() {
+      retryBtn.className = 'btn';
+
+      if (!APP_URL || APP_URL.indexOf('YOUR_DEPLOYED_DOMAIN') !== -1) {
+        showError('Chưa cấu hình URL ứng dụng! Hãy mở apps/tizen-wrapper/index.html và điền domain HTTPS thật của KidSafe TV.');
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        showError('TV chưa kết nối mạng Wi-Fi / LAN. Hãy kiểm tra kết nối Internet rồi nhấn OK để thử lại.');
+        return;
+      }
+
+      statusEl.textContent = 'Đang mở KidSafe TV...';
+      window.location.replace(APP_URL);
+    }
+
+    // Chặn thoát đột ngột bằng nút Return (10009) trên màn hình khởi chạy, cho phép nhấn Enter thử lại
+    window.addEventListener('keydown', function (event) {
+      var code = event.keyCode || event.which || 0;
+      if (code === 10009 || event.key === 'Escape') {
+        event.preventDefault();
+        return;
+      }
+      if (code === 13 || event.key === 'Enter') {
+        event.preventDefault();
+        launchApp();
+      }
+    });
+
+    retryBtn.addEventListener('click', launchApp);
+
+    registerSamsungKeys();
+    setTimeout(launchApp, 350);
+  </script>
+</body>
+</html>

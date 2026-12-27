@@ -1,0 +1,18 @@
+{
+  "name": "kidsafe-tv-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/worker",
+    "apps/media-server"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace=apps/web run dev",
+    "build:web": "npm --workspace=apps/web run build",
+    "dev:worker": "npm --workspace=apps/worker run dev",
+    "deploy:worker": "npm --workspace=apps/worker run deploy",
+    "dev:media": "npm --workspace=apps/media-server run dev",
+    "build:media": "npm --workspace=apps/media-server run build"
+  }
+}
