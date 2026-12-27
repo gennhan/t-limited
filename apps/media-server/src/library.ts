@@ -13,6 +13,7 @@ export interface LibraryEpisode {
   relativePath: string;
   streamUrl: string;
   thumbUrl: string;
+  subtitleUrl: string | null;
 }
 
 export interface LibrarySeries {
@@ -56,7 +57,7 @@ function formatEpisodeTitle(fileName: string): string {
 }
 
 function buildAssetUrl(
-  endpoint: '/api/stream' | '/api/thumb',
+  endpoint: '/api/stream' | '/api/thumb' | '/api/subtitle',
   relativePath: string,
   token: string,
 ): string {
@@ -65,6 +66,41 @@ function buildAssetUrl(
     params.set('token', token);
   }
   return `${endpoint}?${params.toString()}`;
+}
+
+async function listSeriesFilesMap(
+  seriesAbsDir: string,
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  try {
+    const entries = await fs.readdir(seriesAbsDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isFile() && !entry.name.startsWith('.')) {
+        map.set(entry.name.toLowerCase(), entry.name);
+      }
+    }
+  } catch {
+    // Bỏ qua
+  }
+  return map;
+}
+
+function findMatchingSubtitleFile(
+  videoFileName: string,
+  filesByLowerName: Map<string, string>,
+): string | null {
+  const baseLower = videoFileName.replace(/\.[^.]+$/, '').toLowerCase();
+  const candidates = [
+    `${baseLower}.vtt`,
+    `${baseLower}.en.vtt`,
+    `${baseLower}.srt`,
+    `${baseLower}.en.srt`,
+  ];
+  for (const cand of candidates) {
+    const matched = filesByLowerName.get(cand);
+    if (matched) return matched;
+  }
+  return null;
 }
 
 export async function findSeriesCoverFile(
@@ -174,8 +210,19 @@ export async function scanMediaLibrary(
 
       if (videoFiles.length === 0) continue;
 
+      const filesByLowerName = await listSeriesFilesMap(seriesAbsDir);
+
       const episodes: LibraryEpisode[] = videoFiles.map((fileName) => {
         const relativePath = `${seriesRelPath}/${fileName}`;
+        const subFile = findMatchingSubtitleFile(fileName, filesByLowerName);
+        const subtitleUrl = subFile
+          ? buildAssetUrl(
+              '/api/subtitle',
+              `${seriesRelPath}/${subFile}`,
+              tokenForUrls,
+            )
+          : null;
+
         return {
           id: sha1Hex(relativePath).slice(0, 16),
           title: formatEpisodeTitle(fileName),
@@ -183,6 +230,7 @@ export async function scanMediaLibrary(
           relativePath,
           streamUrl: buildAssetUrl('/api/stream', relativePath, tokenForUrls),
           thumbUrl: buildAssetUrl('/api/thumb', relativePath, tokenForUrls),
+          subtitleUrl,
         };
       });
 

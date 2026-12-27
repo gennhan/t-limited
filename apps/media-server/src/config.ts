@@ -8,6 +8,7 @@ export interface MediaServerConfig {
   mediaToken: string;
   samsungTvIp: string;
   samsungTvTokenFile: string;
+  samsungAppId: string;
 }
 
 const rawPort = Number.parseInt(process.env.PORT ?? '3456', 10);
@@ -20,6 +21,7 @@ export const config: MediaServerConfig = {
   samsungTvTokenFile: path.resolve(
     process.env.SAMSUNG_TV_TOKEN_FILE || './.tv-token.json',
   ),
+  samsungAppId: (process.env.SAMSUNG_APP_ID ?? 'K1dS4f3TV1.KidSafeTV').trim(),
 };
 
 export const ALLOWED_VIDEO_EXTENSIONS = new Set(['.mp4', '.m4v', '.webm']);

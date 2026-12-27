@@ -14,6 +14,10 @@ export interface HouseholdConfig {
   media_server_url?: string;
   media_server_token?: string;
   library_only_mode?: boolean;
+  quiet_hours_enabled?: boolean;
+  quiet_start_time?: string;
+  quiet_end_time?: string;
+  quiet_label?: string;
 }
 
 export type CategoryName = string;
@@ -116,6 +120,7 @@ export interface LibraryEpisode {
   relativePath: string;
   streamUrl: string;
   thumbUrl: string;
+  subtitleUrl?: string | null;
 }
 
 export interface LibrarySeries {
@@ -153,4 +158,4 @@ export interface MediaServerHealthResponse {
 
 export type TvView = 'home' | 'player' | 'timetable' | 'library' | 'local-player';
 export type SoftWarnReason = 'interval' | 'final5' | 'dev';
-export type HardLockReason = 'limit' | 'remote' | 'dev';
+export type HardLockReason = 'limit' | 'remote' | 'quiet' | 'dev';

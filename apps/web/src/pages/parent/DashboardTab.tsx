@@ -8,12 +8,14 @@ import {
   PlusCircle,
   Power,
   Send,
+  Tv,
   Unlock,
 } from 'lucide-react';
 import {
   formatWatchedSummary,
   getVietnamDateKey,
 } from '../../data/mockData';
+import { triggerLanLaunchAppApi } from '../../lib/mediaApi';
 import { callAddBonusMinutes, sendTvCommand } from '../../lib/supabase';
 import type { DailyUsageRow, HouseholdConfig } from '../../types/tv';
 
@@ -126,6 +128,33 @@ export function DashboardTab({
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : 'Gửi lệnh mở khóa thất bại.',
+        true,
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleLaunchKidSafeLan = async () => {
+    const mediaUrl = (household.media_server_url ?? '').trim();
+    if (!mediaUrl) {
+      onNotify('Cần cấu hình Media Server URL trong tab Cài đặt để mở TV qua LAN.', true);
+      return;
+    }
+    if (isDemoMode) {
+      onNotify('[Demo] Đã gửi lệnh mở thẳng ứng dụng KidSafe TV qua mạng LAN!');
+      return;
+    }
+    setBusyAction('launch');
+    try {
+      const res = await triggerLanLaunchAppApi(
+        mediaUrl,
+        household.media_server_token ?? '',
+      );
+      onNotify(res.message || 'Đã gửi lệnh mở KidSafe TV lên màn hình Samsung TV!');
+    } catch (error) {
+      onNotify(
+        error instanceof Error ? error.message : 'Không gọi được lệnh mở TV qua LAN.',
         true,
       );
     } finally {
@@ -332,19 +361,37 @@ export function DashboardTab({
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={busyAction !== null}
-          onClick={() => void handleUnlock()}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 py-3 text-sm font-bold text-slate-700 transition disabled:opacity-50"
-        >
-          {busyAction === 'unlock' ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Unlock className="h-4 w-4 text-slate-600" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={() => void handleUnlock()}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 py-3 px-3 text-sm font-bold text-slate-700 transition disabled:opacity-50"
+          >
+            {busyAction === 'unlock' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Unlock className="h-4 w-4 text-slate-600" />
+            )}
+            <span>Mở khóa màn hình đỏ</span>
+          </button>
+
+          {Boolean((household.media_server_url ?? '').trim()) && (
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => void handleLaunchKidSafeLan()}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 py-3 px-3 text-sm font-bold text-indigo-800 transition disabled:opacity-50"
+            >
+              {busyAction === 'launch' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Tv className="h-4 w-4 text-indigo-600" />
+              )}
+              <span>Mở KidSafe TV (LAN)</span>
+            </button>
           )}
-          <span>Mở khóa màn hình đỏ từ xa</span>
-        </button>
+        </div>
       </section>
 
       {/* 3. Gửi tin nhắn lên TV */}

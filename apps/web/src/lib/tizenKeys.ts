@@ -22,11 +22,26 @@ interface TizenApplicationApi {
   getCurrentApplication?: () => TizenApplicationHandle;
 }
 
+interface TizenAppCommonApi {
+  AppCommonScreenSaverState?: {
+    SCREEN_SAVER_OFF: number;
+    SCREEN_SAVER_ON: number;
+  };
+  setScreenSaver?: (
+    state: number,
+    onSuccess?: () => void,
+    onError?: (err: unknown) => void,
+  ) => void;
+}
+
 declare global {
   interface Window {
     tizen?: {
       tvinputdevice?: TizenTvInputDevice;
       application?: TizenApplicationApi;
+    };
+    webapis?: {
+      appcommon?: TizenAppCommonApi;
     };
   }
 }
@@ -145,6 +160,25 @@ export function exitTizenApp(): boolean {
     // Đang chạy trên trình duyệt PC
   }
   return false;
+}
+
+/**
+ * Bật/tắt Screen Saver trên Samsung Tizen QLED TV:
+ * - Tắt Screen Saver (`enabled = false`) khi đang phát video để không bị tối màn hình giữa chừng
+ * - Bật lại Screen Saver (`enabled = true`) khi tạm dừng/khóa cứng để bảo vệ tấm nền QLED Q60B
+ */
+export function setTizenScreenSaver(enabled: boolean): void {
+  try {
+    const appcommon = window.webapis?.appcommon;
+    if (!appcommon || typeof appcommon.setScreenSaver !== 'function') return;
+    const states = appcommon.AppCommonScreenSaverState;
+    const stateValue = enabled
+      ? (states?.SCREEN_SAVER_ON ?? 1)
+      : (states?.SCREEN_SAVER_OFF ?? 0);
+    appcommon.setScreenSaver(stateValue);
+  } catch {
+    // Bỏ qua khi chạy trên trình duyệt PC không có Samsung webapis
+  }
 }
 
 /** Chuẩn hóa KeyboardEvent từ cả Samsung Tizen Remote và bàn phím máy tính */

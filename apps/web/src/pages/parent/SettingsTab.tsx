@@ -37,6 +37,26 @@ interface SettingsTabProps {
 
 const DAILY_LIMIT_PRESETS = [30, 45, 60, 90, 120];
 const WARN_INTERVAL_PRESETS = [15, 20, 30, 45];
+const QUIET_PRESETS = [
+  {
+    name: 'Ngủ tối (21:30–06:30)',
+    start: '21:30',
+    end: '06:30',
+    label: 'Đến giờ đi ngủ rồi!',
+  },
+  {
+    name: 'Học tối (19:30–20:30)',
+    start: '19:30',
+    end: '20:30',
+    label: 'Đến giờ học bài buổi tối rồi!',
+  },
+  {
+    name: 'Nghỉ trưa (12:30–14:00)',
+    start: '12:30',
+    end: '14:00',
+    label: 'Đến giờ nghỉ trưa rồi!',
+  },
+];
 
 export function SettingsTab({
   household,
@@ -66,6 +86,21 @@ export function SettingsTab({
   const [testingLanPower, setTestingLanPower] = useState(false);
   const [confirmLanPower, setConfirmLanPower] = useState(false);
 
+  // Form 0.5: Khung giờ cấm xem tự động (Giờ học / Giờ đi ngủ)
+  const [quietHoursEnabled, setQuietHoursEnabled] = useState(
+    Boolean(household.quiet_hours_enabled),
+  );
+  const [quietStartTime, setQuietStartTime] = useState(
+    household.quiet_start_time || '21:30',
+  );
+  const [quietEndTime, setQuietEndTime] = useState(
+    household.quiet_end_time || '06:30',
+  );
+  const [quietLabel, setQuietLabel] = useState(
+    household.quiet_label || 'Đến giờ đi ngủ rồi!',
+  );
+  const [savingQuiet, setSavingQuiet] = useState(false);
+
   // Form 1: Cài đặt chung & Bảo mật
   const [familyName, setFamilyName] = useState(household.family_name);
   const [dailyLimit, setDailyLimit] = useState(household.daily_limit_minutes);
@@ -94,6 +129,10 @@ export function SettingsTab({
     setMediaServerUrl(household.media_server_url || '');
     setMediaServerToken(household.media_server_token || '');
     setLibraryOnlyMode(Boolean(household.library_only_mode));
+    setQuietHoursEnabled(Boolean(household.quiet_hours_enabled));
+    setQuietStartTime(household.quiet_start_time || '21:30');
+    setQuietEndTime(household.quiet_end_time || '06:30');
+    setQuietLabel(household.quiet_label || 'Đến giờ đi ngủ rồi!');
     setFamilyName(household.family_name);
     setDailyLimit(household.daily_limit_minutes);
     setSoftWarnInterval(household.soft_warn_interval_minutes);
@@ -206,6 +245,46 @@ export function SettingsTab({
       );
     } finally {
       setTestingLanPower(false);
+    }
+  };
+
+  const handleSaveQuietHours = async (event: FormEvent) => {
+    event.preventDefault();
+    if (isDemoMode) {
+      onHouseholdUpdated({
+        ...household,
+        quiet_hours_enabled: quietHoursEnabled,
+        quiet_start_time: quietStartTime,
+        quiet_end_time: quietEndTime,
+        quiet_label: quietLabel.trim() || 'Đến giờ nghỉ ngơi rồi!',
+      });
+      onNotify('[Demo] Đã lưu Khung giờ cấm xem tự động!');
+      return;
+    }
+
+    setSavingQuiet(true);
+    try {
+      const updated = await updateHousehold(household.id, {
+        quiet_hours_enabled: quietHoursEnabled,
+        quiet_start_time: quietStartTime,
+        quiet_end_time: quietEndTime,
+        quiet_label: quietLabel.trim() || 'Đến giờ nghỉ ngơi rồi!',
+      });
+      onHouseholdUpdated(updated);
+      onNotify(
+        quietHoursEnabled
+          ? `Đã bật khóa tự động từ ${quietStartTime} đến ${quietEndTime}!`
+          : 'Đã tắt khung giờ cấm xem tự động.',
+      );
+    } catch (error) {
+      onNotify(
+        error instanceof Error
+          ? error.message
+          : 'Lưu khung giờ thất bại (kiểm tra đã chạy migration 004_quiet_hours.sql).',
+        true,
+      );
+    } finally {
+      setSavingQuiet(false);
     }
   };
 
@@ -496,6 +575,112 @@ export function SettingsTab({
             <Save className="h-5 w-5" />
           )}
           <span>Lưu cấu hình Thư viện &amp; LAN</span>
+        </button>
+      </form>
+
+      {/* PHẦN 0.5: KHUNG GIỜ CẤM XEM TỰ ĐỘNG (GIỜ NGỦ / GIỜ HỌC) */}
+      <form
+        onSubmit={handleSaveQuietHours}
+        className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-4"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Moon className="h-5 w-5 text-indigo-600" />
+            <h2 className="text-base font-extrabold text-slate-900">
+              Khung giờ cấm xem tự động
+            </h2>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={quietHoursEnabled}
+            onClick={() => setQuietHoursEnabled((prev) => !prev)}
+            className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors ${
+              quietHoursEnabled ? 'bg-indigo-600' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${
+                quietHoursEnabled ? 'translate-x-7' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Khi bật, TV sẽ tự động phủ màn hình đỏ khóa cứng trong khung giờ này
+          (kể cả khi bé vẫn còn phút xem hôm nay). Hỗ trợ khung giờ qua đêm như
+          21:30 → 06:30.
+        </p>
+
+        {/* Chọn nhanh khung giờ mẫu */}
+        <div className="flex flex-wrap gap-2">
+          {QUIET_PRESETS.map((preset) => (
+            <button
+              key={preset.name}
+              type="button"
+              onClick={() => {
+                setQuietHoursEnabled(true);
+                setQuietStartTime(preset.start);
+                setQuietEndTime(preset.end);
+                setQuietLabel(preset.label);
+              }}
+              className="rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 transition"
+            >
+              {preset.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
+              Bắt đầu khóa (VN)
+            </label>
+            <input
+              type="time"
+              value={quietStartTime}
+              onChange={(e) => setQuietStartTime(e.target.value)}
+              className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-base font-extrabold text-slate-900 focus:border-indigo-500 focus:bg-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
+              Mở lại lúc (VN)
+            </label>
+            <input
+              type="time"
+              value={quietEndTime}
+              onChange={(e) => setQuietEndTime(e.target.value)}
+              className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-base font-extrabold text-slate-900 focus:border-indigo-500 focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
+            Thông điệp hiện trên màn hình khóa TV
+          </label>
+          <input
+            type="text"
+            value={quietLabel}
+            onChange={(e) => setQuietLabel(e.target.value)}
+            placeholder="Ví dụ: Đến giờ đi ngủ rồi!"
+            className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={savingQuiet}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
+        >
+          {savingQuiet ? (
+            <Loader2 className="h-5 w-5 animate-spin" />
+          ) : (
+            <Save className="h-5 w-5" />
+          )}
+          <span>Lưu khung giờ cấm xem</span>
         </button>
       </form>
 

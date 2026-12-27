@@ -60,7 +60,7 @@ nano .env
 ```env
 PORT=3456
 MEDIA_ROOT=/srv/kidsafe-media
-MEDIA_TOKEN=tao-mot-chuoi-bi-mat-dai-o-day
+MEDIA_TOKEN=68c380e1fb7dae8745f8011736feaf1246e746412bcab437
 SAMSUNG_TV_IP=192.168.1.100
 SAMSUNG_TV_TOKEN_FILE=/opt/kidsafe-tv/apps/media-server/.tv-token.json
 ```

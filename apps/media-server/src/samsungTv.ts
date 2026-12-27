@@ -206,3 +206,51 @@ export async function sendSamsungLanPowerOff(): Promise<LanPowerOffResult> {
     });
   });
 }
+
+/**
+ * Mở trực tiếp ứng dụng KidSafe TV (.wgt) trên Samsung Q60B qua REST API mạng LAN (port 8001)
+ */
+export async function launchSamsungKidSafeApp(): Promise<LanPowerOffResult> {
+  const tvIp = config.samsungTvIp;
+  if (!tvIp) {
+    return {
+      ok: false,
+      error:
+        'Chưa cấu hình SAMSUNG_TV_IP trong file .env của Ubuntu Media Server.',
+    };
+  }
+
+  const appId = config.samsungAppId || 'K1dS4f3TV1.KidSafeTV';
+  const endpoint = `http://${tvIp}:8001/api/v2/applications/${encodeURIComponent(
+    appId,
+  )}`;
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      signal: AbortSignal.timeout(6000),
+    });
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        tvIp,
+        error: `Samsung TV trả về HTTP ${response.status} khi gọi mở ứng dụng ${appId} (hãy kiểm tra đã cài .wgt lên TV).`,
+      };
+    }
+
+    return {
+      ok: true,
+      tvIp,
+      message: `Đã gửi lệnh mở thẳng ứng dụng KidSafe TV (${appId}) lên Samsung TV qua mạng LAN.`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      tvIp,
+      error: `Không kết nối được cổng 8001 của Samsung TV (${tvIp}): ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    };
+  }
+}

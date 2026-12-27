@@ -35,6 +35,10 @@ export const MOCK_HOUSEHOLD: HouseholdConfig = {
   media_server_url: '',
   media_server_token: '',
   library_only_mode: false,
+  quiet_hours_enabled: false,
+  quiet_start_time: '21:30',
+  quiet_end_time: '06:30',
+  quiet_label: 'Đến giờ đi ngủ rồi!',
 };
 
 export const MOCK_CATEGORIES: CategoryName[] = [
@@ -656,6 +660,60 @@ export function formatPairingCode(code: string): string {
   const clean = code.replace(/\D/g, '').slice(0, 6);
   if (clean.length <= 3) return clean;
   return `${clean.slice(0, 3)}-${clean.slice(3)}`;
+}
+
+function parseMinutesOfDay(hhmm: string | undefined, fallback: number): number {
+  if (!hhmm) return fallback;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!match) return fallback;
+  const h = Number.parseInt(match[1], 10);
+  const m = Number.parseInt(match[2], 10);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return fallback;
+  return h * 60 + m;
+}
+
+function getVietnamMinutesOfDay(date: Date): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+    const hPart = parts.find((p) => p.type === 'hour')?.value;
+    const mPart = parts.find((p) => p.type === 'minute')?.value;
+    if (hPart && mPart) {
+      const h = Number.parseInt(hPart, 10) % 24;
+      const m = Number.parseInt(mPart, 10);
+      if (Number.isFinite(h) && Number.isFinite(m)) {
+        return h * 60 + m;
+      }
+    }
+  } catch {
+    // Fallback giờ máy cục bộ cho TV cũ
+  }
+  return date.getHours() * 60 + date.getMinutes();
+}
+
+/** Kiểm tra thời điểm hiện tại có nằm trong khung giờ cấm xem (giờ ngủ / giờ học) hay không */
+export function isWithinQuietHours(
+  now: Date,
+  enabled?: boolean,
+  startHHMM?: string,
+  endHHMM?: string,
+): boolean {
+  if (!enabled) return false;
+  const start = parseMinutesOfDay(startHHMM, 21 * 60 + 30);
+  const end = parseMinutesOfDay(endHHMM, 6 * 60 + 30);
+  if (start === end) return false;
+
+  const current = getVietnamMinutesOfDay(now);
+  if (start < end) {
+    // Khung giờ trong cùng 1 ngày (VD: 19:30 -> 20:30)
+    return current >= start && current < end;
+  }
+  // Khung giờ qua đêm (VD: 21:30 -> 06:30 sáng hôm sau)
+  return current >= start || current < end;
 }
 
 export interface UpcomingScheduleInfo {

@@ -94,6 +94,7 @@ export async function fetchMediaLibraryApi(
         ...ep,
         streamUrl: resolveAssetUrl(baseUrl, ep.streamUrl),
         thumbUrl: resolveAssetUrl(baseUrl, ep.thumbUrl),
+        subtitleUrl: ep.subtitleUrl ? resolveAssetUrl(baseUrl, ep.subtitleUrl) : null,
       })),
     })),
   }));
@@ -123,6 +124,43 @@ export async function triggerLanTvPowerOffApi(
   }
 
   const response = await fetch(`${baseUrl}/api/tv/power-off`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({}),
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | LanPowerOffApiResponse
+    | null;
+
+  if (!response.ok) {
+    throw new Error(
+      payload?.error || payload?.message || `HTTP ${response.status}`,
+    );
+  }
+
+  return payload ?? { ok: true };
+}
+
+/** POST ${mediaServerUrl}/api/tv/launch-app — mở thẳng KidSafe TV trên Samsung TV qua LAN */
+export async function triggerLanLaunchAppApi(
+  mediaServerUrl: string,
+  mediaToken: string,
+): Promise<LanPowerOffApiResponse> {
+  const baseUrl = normalizeBaseUrl(mediaServerUrl);
+  if (!baseUrl) {
+    throw new Error('Chưa cấu hình Media Server URL.');
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const trimmedToken = mediaToken.trim();
+  if (trimmedToken) {
+    headers['X-Media-Token'] = trimmedToken;
+  }
+
+  const response = await fetch(`${baseUrl}/api/tv/launch-app`, {
     method: 'POST',
     headers,
     body: JSON.stringify({}),

@@ -145,12 +145,23 @@ export function HardLockOverlay({
     (countdown / POWER_OFF_COUNTDOWN_SECONDS) * 100,
   );
 
+  const quietRangeText = `${household.quiet_start_time || '21:30'} – ${
+    household.quiet_end_time || '06:30'
+  }`;
+
   const badgeLabel =
-    reason === 'remote'
-      ? 'KHÓA CỨNG TV — PHỤ HUYNH ĐÃ KHÓA TỪ ĐIỆN THOẠI'
-      : reason === 'dev'
-        ? 'KHÓA CỨNG TV (Chế độ kiểm thử F3)'
-        : 'KHÓA CỨNG TV — HẾT THỜI GIAN XEM HÔM NAY';
+    reason === 'quiet'
+      ? `KHÓA CỨNG TV — KHUNG GIỜ CẤM XEM (${quietRangeText})`
+      : reason === 'remote'
+        ? 'KHÓA CỨNG TV — PHỤ HUYNH ĐÃ KHÓA TỪ ĐIỆN THOẠI'
+        : reason === 'dev'
+          ? 'KHÓA CỨNG TV (Chế độ kiểm thử F3)'
+          : 'KHÓA CỨNG TV — HẾT THỜI GIAN XEM HÔM NAY';
+
+  const headlineText =
+    reason === 'quiet'
+      ? household.quiet_label?.trim() || 'Đang trong giờ nghỉ ngơi / học bài'
+      : 'Đã xem quá thời gian quy định';
 
   return (
     <div
@@ -197,16 +208,18 @@ export function HardLockOverlay({
           </div>
 
           <h1 className="text-4xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-            Đã xem quá thời gian quy định
+            {headlineText}
           </h1>
 
           <p className="text-xl lg:text-2xl text-red-100/90 leading-relaxed">
             {powerOffTriggered
               ? powerOffStatus ||
                 'Hệ thống đã gửi lệnh tắt nguồn TV và giữ màn hình khóa cứng cho đến ngày mai hoặc khi phụ huynh nhập mã PIN.'
-              : reason === 'remote'
-                ? 'Bố/Mẹ đã tạm khóa TV từ điện thoại. Con hãy nghỉ mắt và chuẩn bị theo lịch học nhé!'
-                : 'Con đã dùng hết thời gian xem TV hôm nay rồi! Hãy tắt TV, cất điều khiển và chuẩn bị học bài nhé.'}
+              : reason === 'quiet'
+                ? `TV đang tự động khóa trong khung giờ quy định (${quietRangeText}). Hãy cất điều khiển, nghỉ ngơi hoặc học bài đúng giờ nhé con!`
+                : reason === 'remote'
+                  ? 'Bố/Mẹ đã tạm khóa TV từ điện thoại. Con hãy nghỉ mắt và chuẩn bị theo lịch học nhé!'
+                  : 'Con đã dùng hết thời gian xem TV hôm nay rồi! Hãy tắt TV, cất điều khiển và chuẩn bị học bài nhé.'}
           </p>
 
           {/* Thống kê tổng thời gian đã xem */}

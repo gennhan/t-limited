@@ -128,6 +128,10 @@ export async function updateHousehold(
       | 'media_server_url'
       | 'media_server_token'
       | 'library_only_mode'
+      | 'quiet_hours_enabled'
+      | 'quiet_start_time'
+      | 'quiet_end_time'
+      | 'quiet_label'
     >
   >,
 ): Promise<HouseholdConfig> {

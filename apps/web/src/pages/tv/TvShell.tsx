@@ -14,6 +14,7 @@ import {
 import {
   formatRelativePublished,
   getVietnamDateKey,
+  isWithinQuietHours,
   mapChannelRowToUi,
   mergeTimetableRows,
   MOCK_CATEGORIES,
@@ -47,6 +48,7 @@ import {
   exitTizenApp,
   normalizeTvKey,
   registerTizenKeys,
+  setTizenScreenSaver,
 } from '../../lib/tizenKeys';
 import type {
   CategoryName,
@@ -131,6 +133,7 @@ export function TvShell() {
   );
   const [parentActionsOpen, setParentActionsOpen] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [quietBypassUntilMs, setQuietBypassUntilMs] = useState<number>(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // State cho lệnh Realtime từ Phụ huynh: MessageBanner & PowerOffOverlay
@@ -195,20 +198,62 @@ export function TvShell() {
         ? `[Little Fox] ${playingSeries.name} — ${playingEpisode.title}`
         : '';
 
+  const isActivelyPlayingVideo =
+    (activeView === 'player' || activeView === 'local-player') &&
+    isPlayerPlaying &&
+    !pinModalOpen &&
+    !parentActionsOpen &&
+    !exitConfirmOpen &&
+    !powerOffOpen;
+
   // Bộ đếm giờ chung cho CẢ YouTube Player và HTML5 Local Player (Little Fox)
   const timer = useWatchTimer({
     householdId: isLiveSupabaseMode ? householdId : null,
     dailyLimitMinutes: household.daily_limit_minutes,
     softWarnIntervalMinutes: household.soft_warn_interval_minutes,
-    isVideoPlaying:
-      (activeView === 'player' || activeView === 'local-player') &&
-      isPlayerPlaying &&
-      !pinModalOpen &&
-      !parentActionsOpen &&
-      !exitConfirmOpen &&
-      !powerOffOpen,
+    isVideoPlaying: isActivelyPlayingVideo,
     currentVideoTitle: currentPlayingTitle,
   });
+
+  // Quản lý Screen Saver Samsung QLED Q60B: tắt khi video đang phát, bật lại khi dừng/khóa
+  useEffect(() => {
+    const keepAwake =
+      isActivelyPlayingVideo && !timer.softWarnOpen && !timer.hardLockOpen;
+    setTizenScreenSaver(!keepAwake);
+    return () => {
+      setTizenScreenSaver(true);
+    };
+  }, [isActivelyPlayingVideo, timer.softWarnOpen, timer.hardLockOpen]);
+
+  // Kiểm tra Khung giờ cấm xem tự động (Giờ ngủ / Giờ học) mỗi giây
+  const inQuietHoursNow = isWithinQuietHours(
+    now,
+    household.quiet_hours_enabled,
+    household.quiet_start_time,
+    household.quiet_end_time,
+  );
+
+  useEffect(() => {
+    if (!demoMode && !householdId) return;
+    const isBypassed = Date.now() < quietBypassUntilMs;
+
+    if (inQuietHoursNow && !isBypassed) {
+      if (!timer.hardLockOpen) {
+        setPinModalOpen(false);
+        setParentActionsOpen(false);
+        setExitConfirmOpen(false);
+        timer.triggerHardLock('quiet');
+      }
+    } else if (!inQuietHoursNow && timer.hardLockOpen && timer.hardLockReason === 'quiet') {
+      timer.unlockHardLock();
+    }
+  }, [
+    demoMode,
+    householdId,
+    inQuietHoursNow,
+    quietBypassUntilMs,
+    timer,
+  ]);
 
   // Tải kho video Little Fox từ Ubuntu Media Server
   const loadLocalLibrary = useCallback(
@@ -479,6 +524,9 @@ export function TvShell() {
       setPowerOffOpen(false);
       setPowerOffCompleted(false);
       setPowerOffStatus(null);
+      if (inQuietHoursNow) {
+        setQuietBypassUntilMs(Date.now() + 15 * 60_000);
+      }
       timer.unlockHardLock();
       showToast('Phụ huynh đã mở khóa TV từ xa!');
     },
@@ -486,6 +534,9 @@ export function TvShell() {
       setPowerOffOpen(false);
       setPowerOffCompleted(false);
       setPowerOffStatus(null);
+      if (inQuietHoursNow) {
+        setQuietBypassUntilMs(Date.now() + minutes * 60_000);
+      }
       if (householdId) {
         void fetchDailyUsage(householdId, getVietnamDateKey()).then((row) => {
           if (row) {
@@ -710,8 +761,15 @@ export function TvShell() {
       setPowerOffOpen(false);
       setPowerOffCompleted(false);
       setPowerOffStatus(null);
+      if (inQuietHoursNow) {
+        setQuietBypassUntilMs(Date.now() + 15 * 60_000);
+      }
       void timer.grantBonusMinutes(15, true);
-      showToast('Đã mở khóa thành công! Gia hạn thêm +15 phút xem TV.');
+      showToast(
+        inQuietHoursNow
+          ? 'Đã mở khóa tạm thời 15 phút trong khung giờ cấm xem!'
+          : 'Đã mở khóa thành công! Gia hạn thêm +15 phút xem TV.',
+      );
     } else if (pinPurpose === 'exit') {
       setExitConfirmOpen(false);
       const exited = exitTizenApp();
@@ -723,7 +781,7 @@ export function TvShell() {
     } else {
       setParentActionsOpen(true);
     }
-  }, [pinPurpose, timer, showToast]);
+  }, [pinPurpose, inQuietHoursNow, timer, showToast]);
 
   const handlePinClose = useCallback(() => {
     setPinModalOpen(false);

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Film,
+  History,
   KeyRound,
   Loader2,
   Play,
@@ -26,7 +27,10 @@ import {
   formatWatchedSummary,
 } from '../../data/mockData';
 import { tvFocusClass, useSpatialNav } from '../../hooks/useSpatialNav';
-import type { LibraryProgressStore } from '../../lib/libraryProgress';
+import {
+  getRecentSeriesItems,
+  type LibraryProgressStore,
+} from '../../lib/libraryProgress';
 import type {
   HouseholdConfig,
   LibraryEpisode,
@@ -171,16 +175,24 @@ export function TvLibrary({
     return { episode: activeSeries.episodes[0], isResume: false };
   }, [activeSeries, progressStore]);
 
+  const recentItems = useMemo(
+    () => getRecentSeriesItems(levels, progressStore, 4),
+    [levels, progressStore],
+  );
+
   const defaultFocusId = useMemo(() => {
     if (restoreFocusId) return restoreFocusId;
     if (activeSeries) {
       return 'series-resume-btn';
     }
+    if (recentItems.length > 0) {
+      return `recent-${recentItems[0].series.id}`;
+    }
     if (activeLevel && activeLevel.series.length > 0) {
       return `series-${activeLevel.series[0].id}`;
     }
     return 'lib-header-refresh';
-  }, [restoreFocusId, activeSeries, activeLevel]);
+  }, [restoreFocusId, activeSeries, recentItems, activeLevel]);
 
   const handleBackAction = () => {
     if (activeSeries) {
@@ -369,6 +381,101 @@ export function TvLibrary({
             </button>
           </div>
         </header>
+
+        {/* 1.5. HÀNG "XEM TIẾP GẦN ĐÂY" — BẬT TV LÊN BẤM OK LÀ XEM TIẾP NGAY */}
+        {!activeSeries && recentItems.length > 0 && (
+          <section aria-label="Xem tiếp gần đây" className="space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <History className="h-7 w-7 text-yellow-300" />
+                <h2 className="text-2xl lg:text-3xl font-extrabold text-white">
+                  Xem tiếp gần đây
+                </h2>
+              </div>
+              <span className="text-base font-semibold text-yellow-200/90">
+                Nhấn OK để xem tiếp ngay tập đang xem dở
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {recentItems.map((item) => {
+                const focusId = `recent-${item.series.id}`;
+                const focused = isFocused(focusId);
+                const pct =
+                  item.duration > 0 && item.currentTime > 0
+                    ? Math.min(
+                        100,
+                        Math.round((item.currentTime / item.duration) * 100),
+                      )
+                    : 0;
+
+                return (
+                  <button
+                    key={focusId}
+                    type="button"
+                    {...getItemProps(
+                      focusId,
+                      () => onPlayEpisode(item.series, item.episode),
+                      'recent',
+                    )}
+                    className={`flex flex-col overflow-hidden rounded-3xl bg-[#131d33] border-2 text-left cursor-pointer ${
+                      focused
+                        ? 'border-yellow-400 bg-[#1a2742]'
+                        : 'border-yellow-400/35'
+                    } ${tvFocusClass(focused)}`}
+                  >
+                    <div className="relative w-full pb-[56.25%] overflow-hidden bg-slate-900">
+                      <SafeMediaThumb
+                        src={item.episode.thumbUrl || item.series.coverUrl}
+                        alt={item.episode.title}
+                        fallbackText={item.series.name}
+                        className="absolute top-0 right-0 bottom-0 left-0 h-full w-full object-cover"
+                      />
+
+                      <span className="absolute left-3 top-3 rounded-lg bg-slate-950/85 px-2.5 py-1 text-xs font-extrabold text-emerald-300 border border-emerald-400/35">
+                        {item.series.levelName} • Tập {item.episodeIndex + 1}
+                      </span>
+
+                      <span className="absolute right-3 top-3 rounded-full bg-yellow-400 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow">
+                        {item.isNextEpisode
+                          ? 'Tập tiếp theo'
+                          : item.currentTime > 5
+                            ? `Tiếp ${formatDurationSeconds(item.currentTime)}`
+                            : 'Xem tiếp'}
+                      </span>
+
+                      {focused && (
+                        <div className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center bg-black/30">
+                          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-yellow-400 text-slate-950 shadow-lg">
+                            <Play className="h-8 w-8 fill-current ml-1" />
+                          </div>
+                        </div>
+                      )}
+
+                      {pct > 0 && (
+                        <div className="absolute bottom-0 left-0 right-0 h-2 bg-black/70">
+                          <div
+                            className="h-full bg-yellow-400"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-4 space-y-1">
+                      <div className="text-sm font-bold text-yellow-300 truncate">
+                        {item.series.name}
+                      </div>
+                      <h3 className="text-lg font-extrabold leading-snug text-white line-clamp-1">
+                        {item.episode.title}
+                      </h3>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* 2. TẦNG 1: THANH CHỌN LEVEL (Level 2 | Level 3 | Level 4 | Level 5) */}
         {levels.length > 0 && (
@@ -604,6 +711,12 @@ export function TvLibrary({
                       <span className="absolute left-3 top-3 rounded-lg bg-slate-950/85 px-2.5 py-1 text-xs font-extrabold text-sky-300 border border-sky-400/30">
                         Tập {idx + 1}
                       </span>
+
+                      {episode.subtitleUrl && (
+                        <span className="absolute left-3 bottom-3 rounded-md bg-slate-950/85 px-2 py-0.5 text-xs font-extrabold text-yellow-300 border border-yellow-400/40">
+                          CC
+                        </span>
+                      )}
 
                       {isCompleted && (
                         <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow">

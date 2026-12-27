@@ -5,8 +5,12 @@ import express, {
 } from 'express';
 import { config, verifyTokenConstantTime } from './config.js';
 import { countLevels, scanMediaLibrary } from './library.js';
-import { sendSamsungLanPowerOff } from './samsungTv.js';
+import {
+  launchSamsungKidSafeApp,
+  sendSamsungLanPowerOff,
+} from './samsungTv.js';
 import { handleStreamRequest } from './stream.js';
+import { handleSubtitleRequest } from './subtitles.js';
 import { handleThumbRequest } from './thumbs.js';
 
 const app = express();
@@ -108,12 +112,27 @@ app.head('/api/stream', requireMediaToken, (req: Request, res: Response) => {
   void handleStreamRequest(req, res);
 });
 
+// 4.5. Phụ đề tiếng Anh (.srt tự chuyển WebVTT hoặc .vtt trực tiếp)
+app.get('/api/subtitle', requireMediaToken, (req: Request, res: Response) => {
+  void handleSubtitleRequest(req, res);
+});
+
 // 5. Tắt nguồn Samsung TV trực tiếp qua mạng LAN (WebSocket port 8002)
 app.post(
   '/api/tv/power-off',
   requireMediaToken,
   async (_req: Request, res: Response) => {
     const result = await sendSamsungLanPowerOff();
+    res.status(result.ok ? 200 : 502).json(result);
+  },
+);
+
+// 6. Mở thẳng ứng dụng KidSafe TV (.wgt) trên Samsung TV qua mạng LAN (REST port 8001)
+app.post(
+  '/api/tv/launch-app',
+  requireMediaToken,
+  async (_req: Request, res: Response) => {
+    const result = await launchSamsungKidSafeApp();
     res.status(result.ok ? 200 : 502).json(result);
   },
 );

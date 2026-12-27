@@ -10,6 +10,7 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
+  Subtitles,
 } from 'lucide-react';
 import {
   formatDurationSeconds,
@@ -39,6 +40,16 @@ interface TvLocalPlayerProps {
 const SEEK_STEP_SECONDS = 15;
 const OSD_AUTO_HIDE_MS = 5000;
 const AUTO_NEXT_SECONDS = 5;
+const SUBTITLE_PREF_KEY = 'kidsafe_subtitle_enabled_v1';
+
+function readSubtitlePref(): boolean {
+  try {
+    const raw = window.localStorage.getItem(SUBTITLE_PREF_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch {
+    return true;
+  }
+}
 
 export function TvLocalPlayer({
   series,
@@ -69,6 +80,23 @@ export function TvLocalPlayer({
 
   const [endedOverlayOpen, setEndedOverlayOpen] = useState(false);
   const [autoNextCountdown, setAutoNextCountdown] = useState(AUTO_NEXT_SECONDS);
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState<boolean>(() =>
+    readSubtitlePref(),
+  );
+
+  const hasSubtitle = Boolean(episode.subtitleUrl);
+
+  const applySubtitleTrackMode = useCallback((enabled: boolean) => {
+    const vid = videoRef.current;
+    if (!vid || !vid.textTracks) return;
+    for (let i = 0; i < vid.textTracks.length; i++) {
+      vid.textTracks[i].mode = enabled ? 'showing' : 'hidden';
+    }
+  }, []);
+
+  useEffect(() => {
+    applySubtitleTrackMode(hasSubtitle && subtitlesEnabled);
+  }, [hasSubtitle, subtitlesEnabled, episode.subtitleUrl, applySubtitleTrackMode]);
 
   const episodeIndex = useMemo(
     () => series.episodes.findIndex((e) => e.id === episode.id),
@@ -104,6 +132,20 @@ export function TvLocalPlayer({
     },
     [scheduleOsdAutoHide],
   );
+
+  const handleToggleSubtitles = useCallback(() => {
+    setSubtitlesEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SUBTITLE_PREF_KEY, String(next));
+      } catch {
+        // Bỏ qua
+      }
+      applySubtitleTrackMode(next);
+      return next;
+    });
+    revealOsd(true);
+  }, [applySubtitleTrackMode, revealOsd]);
 
   const flashSeekFeedback = useCallback((label: string) => {
     setSeekFeedback(label);
@@ -416,10 +458,11 @@ export function TvLocalPlayer({
         }
       }}
     >
-      {/* HTML5 Video Player tối ưu cho Samsung Tizen 6.5 (H.264 + AAC + HTTP Range 206) */}
+      {/* HTML5 Video Player tối ưu cho Samsung Tizen 6.5 (H.264 + AAC + HTTP Range 206 + WebVTT CC) */}
       <video
         ref={videoRef}
         src={episode.streamUrl}
+        crossOrigin={hasSubtitle ? 'anonymous' : undefined}
         preload="metadata"
         playsInline
         autoPlay
@@ -429,6 +472,7 @@ export function TvLocalPlayer({
           const dur = Number.isFinite(vid.duration) ? vid.duration : 0;
           setDuration(dur);
           setIsBuffering(false);
+          applySubtitleTrackMode(hasSubtitle && subtitlesEnabled);
 
           // Khôi phục vị trí xem dở nếu còn trong đoạn giữa tập
           const store = readLibraryProgress();
@@ -495,7 +539,18 @@ export function TvLocalPlayer({
             'Không phát được tệp video này trên TV. Hãy chạy script audit-media.sh --fix trên Ubuntu Server để đảm bảo codec H.264 + AAC.',
           );
         }}
-      />
+      >
+        {episode.subtitleUrl && (
+          <track
+            key={episode.subtitleUrl}
+            kind="subtitles"
+            src={episode.subtitleUrl}
+            srcLang="en"
+            label="English"
+            default={subtitlesEnabled}
+          />
+        )}
+      </video>
 
       {/* Đang đệm video */}
       {isBuffering && !endedOverlayOpen && !videoError && (
@@ -661,6 +716,25 @@ export function TvLocalPlayer({
                 <span>Tập sau</span>
                 <SkipForward className="h-5 w-5" />
               </button>
+
+              {hasSubtitle && (
+                <button
+                  type="button"
+                  {...osdNav.getItemProps(
+                    'osd-subtitle',
+                    handleToggleSubtitles,
+                    'osd',
+                  )}
+                  className={`flex items-center gap-2 rounded-2xl border px-5 py-3.5 text-lg font-bold cursor-pointer ${
+                    subtitlesEnabled
+                      ? 'bg-emerald-600 border-emerald-400 text-white'
+                      : 'bg-[#1a2742] border-slate-600 text-slate-300'
+                  } ${tvFocusClass(osdNav.isFocused('osd-subtitle'))}`}
+                >
+                  <Subtitles className="h-5 w-5" />
+                  <span>{subtitlesEnabled ? 'CC: Bật' : 'CC: Tắt'}</span>
+                </button>
+              )}
 
               <button
                 type="button"
