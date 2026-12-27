@@ -111,6 +111,10 @@ export function SettingsTab({
   const [smartThingsDeviceId, setSmartThingsDeviceId] = useState(
     household.smartthings_device_id || '',
   );
+  const [smartThingsPat, setSmartThingsPat] = useState(
+    household.smartthings_pat || '',
+  );
+  const [showSmartThingsPat, setShowSmartThingsPat] = useState(false);
   const [savingGeneral, setSavingGeneral] = useState(false);
 
   // Form 2: Thông tin lớp & Thời khóa biểu Thứ 2 – Thứ 7
@@ -138,6 +142,7 @@ export function SettingsTab({
     setSoftWarnInterval(household.soft_warn_interval_minutes);
     setPinCode(household.pin_code);
     setSmartThingsDeviceId(household.smartthings_device_id || '');
+    setSmartThingsPat(household.smartthings_pat || '');
     setSchoolName(household.school_name || '');
     setClassName(household.class_name || '');
     setDutyNote(household.duty_note || '');
@@ -197,10 +202,19 @@ export function SettingsTab({
     setCheckingHealth(true);
     setHealthBanner(null);
     try {
-      const res = await checkMediaServerHealthApi(mediaServerUrl);
-      const summary = `Kết nối thành công! Phát hiện ${res.levelsCount} Level • Tắt TV qua LAN: ${
-        res.tvConfigured ? 'Đã cấu hình IP TV' : 'Chưa điền SAMSUNG_TV_IP'
-      }`;
+      const res = await checkMediaServerHealthApi(
+        mediaServerUrl,
+        mediaServerToken,
+      );
+      const roleLabel =
+        res.role === 'admin'
+          ? 'Quyền Admin (Xem + Điều khiển TV LAN)'
+          : res.role === 'viewer'
+            ? 'Quyền Viewer (Chỉ xem Little Fox — an toàn cho nhà anh em)'
+            : res.tvConfigured
+              ? 'TV LAN: Đã cấu hình IP TV'
+              : 'TV LAN: Chưa điền SAMSUNG_TV_IP';
+      const summary = `Kết nối thành công! Phát hiện ${res.levelsCount} Level • ${roleLabel}`;
       setHealthBanner({ ok: true, text: summary });
       onNotify('Kết nối Ubuntu Media Server thành công!');
     } catch (error) {
@@ -310,6 +324,7 @@ export function SettingsTab({
         soft_warn_interval_minutes: safeWarn,
         pin_code: cleanPin,
         smartthings_device_id: smartThingsDeviceId.trim(),
+        smartthings_pat: smartThingsPat.trim(),
       });
       onNotify('[Demo] Đã lưu cài đặt thời gian & bảo mật!');
       return;
@@ -323,6 +338,7 @@ export function SettingsTab({
         soft_warn_interval_minutes: safeWarn,
         pin_code: cleanPin,
         smartthings_device_id: smartThingsDeviceId.trim(),
+        smartthings_pat: smartThingsPat.trim(),
       });
       onHouseholdUpdated(updated);
       onNotify('Đã lưu cài đặt thời gian & bảo mật lên TV!');
@@ -792,22 +808,57 @@ export function SettingsTab({
           />
         </div>
 
-        {/* SmartThings Device ID (dự phòng khi chưa cấu hình LAN) */}
-        <div className="space-y-1.5">
-          <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-            <Tv className="h-3.5 w-3.5 text-indigo-600" />
-            <span>SmartThings Device ID (dự phòng Cloud)</span>
-          </label>
-          <input
-            type="text"
-            value={smartThingsDeviceId}
-            onChange={(e) => setSmartThingsDeviceId(e.target.value)}
-            placeholder="Ví dụ: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-            className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white"
-          />
-          <p className="text-xs text-slate-500">
-            Chỉ dùng làm dự phòng nếu chưa cấu hình Media Server URL tắt TV qua
-            mạng LAN.
+        {/* SmartThings riêng từng hộ gia đình (tắt TV không cần Ubuntu Server) */}
+        <div className="space-y-3 rounded-2xl bg-slate-50 border border-slate-200 p-4">
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
+            <Tv className="h-4 w-4 text-indigo-600" />
+            <span>Tắt TV Samsung qua SmartThings Cloud (tùy chọn từng nhà)</span>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-500">
+              SmartThings Device ID
+            </label>
+            <input
+              type="text"
+              value={smartThingsDeviceId}
+              onChange={(e) => setSmartThingsDeviceId(e.target.value)}
+              placeholder="Ví dụ: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-indigo-500"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-500">
+              SmartThings Personal Access Token (PAT riêng của gia đình)
+            </label>
+            <div className="relative">
+              <input
+                type={showSmartThingsPat ? 'text' : 'password'}
+                value={smartThingsPat}
+                onChange={(e) => setSmartThingsPat(e.target.value)}
+                placeholder="Để trống nếu dùng tắt TV LAN hoặc Android Kiosk"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-11 text-sm font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-indigo-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowSmartThingsPat((v) => !v)}
+                aria-label={showSmartThingsPat ? 'Ẩn PAT' : 'Hiện PAT'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              >
+                {showSmartThingsPat ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-500 leading-relaxed">
+            Dùng cho nhà anh em không có máy chủ Ubuntu mà vẫn muốn tắt nguồn TV
+            Samsung từ xa qua Cloud (hoặc dùng Android TV Box Kiosk sẽ tự tắt TV
+            qua HDMI-CEC mà không cần điền mục này).
           </p>
         </div>
 

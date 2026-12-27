@@ -99,6 +99,7 @@ export async function fetchChannelFeedApi(
 export async function triggerTvPowerOffApi(params: {
   deviceId?: string;
   householdPin?: string;
+  smartthingsPat?: string;
 }): Promise<TvPowerResponse> {
   const baseUrl = getWorkerBaseUrl();
   const endpoint = `${baseUrl}/api/tv-power`;
@@ -116,6 +117,7 @@ export async function triggerTvPowerOffApi(params: {
     body: JSON.stringify({
       deviceId: params.deviceId ?? '',
       householdPin: params.householdPin ?? '',
+      smartthingsPat: params.smartthingsPat ?? '',
     }),
   });
 

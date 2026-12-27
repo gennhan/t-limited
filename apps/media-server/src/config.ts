@@ -6,6 +6,7 @@ export interface MediaServerConfig {
   port: number;
   mediaRoot: string;
   mediaToken: string;
+  mediaViewerToken: string;
   samsungTvIp: string;
   samsungTvTokenFile: string;
   samsungAppId: string;
@@ -17,6 +18,7 @@ export const config: MediaServerConfig = {
   port: Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 3456,
   mediaRoot: path.resolve(process.env.MEDIA_ROOT || '/srv/kidsafe-media'),
   mediaToken: (process.env.MEDIA_TOKEN ?? '').trim(),
+  mediaViewerToken: (process.env.MEDIA_VIEWER_TOKEN ?? '').trim(),
   samsungTvIp: (process.env.SAMSUNG_TV_IP ?? '').trim(),
   samsungTvTokenFile: path.resolve(
     process.env.SAMSUNG_TV_TOKEN_FILE || './.tv-token.json',

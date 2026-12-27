@@ -30,6 +30,7 @@ export const MOCK_HOUSEHOLD: HouseholdConfig = {
   duty_note:
     'Thứ 4 trực nhật bảng • Chiều Thứ 5 mang hộp sáp màu & giấy A4 • Ôn bảng cửu chương 7 và 8 trước khi ngủ.',
   smartthings_device_id: '',
+  smartthings_pat: '',
   current_video_title: '',
   last_active_at: null,
   media_server_url: '',

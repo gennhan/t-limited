@@ -123,6 +123,7 @@ export async function updateHousehold(
       | 'class_name'
       | 'duty_note'
       | 'smartthings_device_id'
+      | 'smartthings_pat'
       | 'current_video_title'
       | 'last_active_at'
       | 'media_server_url'

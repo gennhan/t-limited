@@ -9,6 +9,7 @@ export interface HouseholdConfig {
   class_name: string;
   duty_note: string;
   smartthings_device_id: string;
+  smartthings_pat?: string;
   current_video_title: string;
   last_active_at: string | null;
   media_server_url?: string;
@@ -154,6 +155,7 @@ export interface MediaServerHealthResponse {
   mediaRoot: string;
   levelsCount: number;
   tvConfigured: boolean;
+  role?: 'admin' | 'viewer' | 'none' | 'public';
 }
 
 export type TvView = 'home' | 'player' | 'timetable' | 'library' | 'local-player';

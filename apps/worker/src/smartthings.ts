@@ -3,6 +3,7 @@ import { readBoundedText } from './youtubeRss';
 export interface TvPowerRequestBody {
   deviceId?: string;
   householdPin?: string;
+  smartthingsPat?: string;
 }
 
 export interface TvPowerResponsePayload {
@@ -65,6 +66,8 @@ export async function executeTvPowerOff(
     typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
   const householdPin =
     typeof body.householdPin === 'string' ? body.householdPin.trim() : '';
+  const bodySmartThingsPat =
+    typeof body.smartthingsPat === 'string' ? body.smartthingsPat.trim() : '';
 
   // 1. Xác thực qua X-Worker-Secret (ưu tiên) hoặc householdPin khi chạy local chưa đặt WORKER_SECRET
   const configuredSecret = env.WORKER_SECRET?.trim() ?? '';
@@ -94,8 +97,8 @@ export async function executeTvPowerOff(
     };
   }
 
-  // 2. Nếu chưa cấu hình SMARTTHINGS_PAT -> trả về chế độ mô phỏng để không crash TV App
-  const smartThingsPat = env.SMARTTHINGS_PAT?.trim() ?? '';
+  // 2. Ưu tiên PAT riêng của hộ gia đình (đa gia đình), fallback sang env.SMARTTHINGS_PAT
+  const smartThingsPat = bodySmartThingsPat || (env.SMARTTHINGS_PAT?.trim() ?? '');
   if (!smartThingsPat) {
     console.log(
       JSON.stringify({

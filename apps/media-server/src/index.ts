@@ -52,18 +52,39 @@ function extractRequestToken(req: Request): string {
   return queryToken;
 }
 
-function requireMediaToken(
+type TokenRole = 'admin' | 'viewer' | 'none';
+
+function resolveTokenRole(provided: string): TokenRole {
+  if (!provided) return 'none';
+  if (
+    config.mediaToken &&
+    verifyTokenConstantTime(provided, config.mediaToken)
+  ) {
+    return 'admin';
+  }
+  if (
+    config.mediaViewerToken &&
+    verifyTokenConstantTime(provided, config.mediaViewerToken)
+  ) {
+    return 'viewer';
+  }
+  return 'none';
+}
+
+/** Cho phép cả Admin (MEDIA_TOKEN) và Viewer (MEDIA_VIEWER_TOKEN) xem video/thumbnail/phụ đề */
+function requireMediaReadToken(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (!config.mediaToken) {
+  if (!config.mediaToken && !config.mediaViewerToken) {
     next();
     return;
   }
 
   const provided = extractRequestToken(req);
-  if (!provided || !verifyTokenConstantTime(provided, config.mediaToken)) {
+  const role = resolveTokenRole(provided);
+  if (role === 'none') {
     res.status(401).json({
       ok: false,
       error: 'Unauthorized: Token truy cập Media Server không đúng hoặc bị thiếu.',
@@ -74,19 +95,57 @@ function requireMediaToken(
   next();
 }
 
-// 1. Health check (không yêu cầu token để kiểm tra kết nối nhanh từ /parent)
-app.get('/api/health', async (_req: Request, res: Response) => {
+/** Chỉ cho phép Admin (MEDIA_TOKEN) điều khiển TV LAN — chặn 403 đối với MEDIA_VIEWER_TOKEN */
+function requireAdminMediaToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!config.mediaToken) {
+    next();
+    return;
+  }
+
+  const provided = extractRequestToken(req);
+  const role = resolveTokenRole(provided);
+
+  if (role === 'viewer') {
+    res.status(403).json({
+      ok: false,
+      error:
+        'Token này chỉ có quyền xem Thư viện Little Fox (Viewer), không có quyền tắt/mở TV của chủ máy chủ.',
+    });
+    return;
+  }
+
+  if (role !== 'admin') {
+    res.status(401).json({
+      ok: false,
+      error: 'Unauthorized: Cần MEDIA_TOKEN (Admin) để điều khiển TV qua LAN.',
+    });
+    return;
+  }
+
+  next();
+}
+
+// 1. Health check (có trả thêm quyền token nếu client gửi kèm X-Media-Token)
+app.get('/api/health', async (req: Request, res: Response) => {
   const levelsCount = await countLevels(config.mediaRoot);
+  const provided = extractRequestToken(req);
+  const tokenRole = provided ? resolveTokenRole(provided) : 'public';
+
   res.json({
     ok: true,
     mediaRoot: config.mediaRoot,
     levelsCount,
     tvConfigured: Boolean(config.samsungTvIp),
+    role: tokenRole,
   });
 });
 
-// 2. Quét thư viện 3 cấp: Level -> Series -> Episodes
-app.get('/api/library', requireMediaToken, async (req: Request, res: Response) => {
+// 2. Quét thư viện 3 cấp: Level -> Series -> Episodes (Admin + Viewer)
+app.get('/api/library', requireMediaReadToken, async (req: Request, res: Response) => {
   try {
     const tokenForUrls = extractRequestToken(req) || config.mediaToken;
     const library = await scanMediaLibrary(config.mediaRoot, tokenForUrls);
@@ -99,38 +158,38 @@ app.get('/api/library', requireMediaToken, async (req: Request, res: Response) =
   }
 });
 
-// 3. Ảnh bìa Series hoặc thumbnail trích từ ffmpeg giây thứ 4 (cache .thumbs/)
-app.get('/api/thumb', requireMediaToken, (req: Request, res: Response) => {
+// 3. Ảnh bìa Series hoặc thumbnail trích từ ffmpeg giây thứ 4 (Admin + Viewer)
+app.get('/api/thumb', requireMediaReadToken, (req: Request, res: Response) => {
   void handleThumbRequest(req, res);
 });
 
-// 4. Stream video hỗ trợ HTTP Range 206 Partial Content
-app.get('/api/stream', requireMediaToken, (req: Request, res: Response) => {
+// 4. Stream video hỗ trợ HTTP Range 206 Partial Content (Admin + Viewer)
+app.get('/api/stream', requireMediaReadToken, (req: Request, res: Response) => {
   void handleStreamRequest(req, res);
 });
-app.head('/api/stream', requireMediaToken, (req: Request, res: Response) => {
+app.head('/api/stream', requireMediaReadToken, (req: Request, res: Response) => {
   void handleStreamRequest(req, res);
 });
 
-// 4.5. Phụ đề tiếng Anh (.srt tự chuyển WebVTT hoặc .vtt trực tiếp)
-app.get('/api/subtitle', requireMediaToken, (req: Request, res: Response) => {
+// 4.5. Phụ đề tiếng Anh .srt -> WebVTT / .vtt (Admin + Viewer)
+app.get('/api/subtitle', requireMediaReadToken, (req: Request, res: Response) => {
   void handleSubtitleRequest(req, res);
 });
 
-// 5. Tắt nguồn Samsung TV trực tiếp qua mạng LAN (WebSocket port 8002)
+// 5. Tắt nguồn Samsung TV qua mạng LAN (CHỈ ADMIN MEDIA_TOKEN)
 app.post(
   '/api/tv/power-off',
-  requireMediaToken,
+  requireAdminMediaToken,
   async (_req: Request, res: Response) => {
     const result = await sendSamsungLanPowerOff();
     res.status(result.ok ? 200 : 502).json(result);
   },
 );
 
-// 6. Mở thẳng ứng dụng KidSafe TV (.wgt) trên Samsung TV qua mạng LAN (REST port 8001)
+// 6. Mở thẳng ứng dụng KidSafe TV trên Samsung TV qua LAN (CHỈ ADMIN MEDIA_TOKEN)
 app.post(
   '/api/tv/launch-app',
-  requireMediaToken,
+  requireAdminMediaToken,
   async (_req: Request, res: Response) => {
     const result = await launchSamsungKidSafeApp();
     res.status(result.ok ? 200 : 502).json(result);

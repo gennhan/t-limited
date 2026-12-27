@@ -34,6 +34,18 @@ interface TizenAppCommonApi {
   ) => void;
 }
 
+interface FullyKioskBridge {
+  exit?: () => void;
+  turnScreenOff?: () => void;
+  turnScreenOn?: () => void;
+  keepScreenOn?: (keepOn: boolean) => void;
+}
+
+interface KidSafeAndroidBridge {
+  exitApp?: () => void;
+  sleepDevice?: () => void;
+}
+
 declare global {
   interface Window {
     tizen?: {
@@ -43,6 +55,8 @@ declare global {
     webapis?: {
       appcommon?: TizenAppCommonApi;
     };
+    fully?: FullyKioskBridge;
+    KidSafeAndroid?: KidSafeAndroidBridge;
   }
 }
 
@@ -148,7 +162,7 @@ export function registerTizenKeys(): void {
   }
 }
 
-/** Thoát ứng dụng an toàn trên Samsung Tizen TV (chỉ gọi sau khi phụ huynh xác thực PIN) */
+/** Thoát ứng dụng an toàn trên Samsung Tizen TV hoặc Android TV Kiosk (sau khi xác thực PIN) */
 export function exitTizenApp(): boolean {
   try {
     const app = window.tizen?.application?.getCurrentApplication?.();
@@ -157,7 +171,41 @@ export function exitTizenApp(): boolean {
       return true;
     }
   } catch {
-    // Đang chạy trên trình duyệt PC
+    // Không phải Tizen
+  }
+
+  try {
+    if (typeof window.KidSafeAndroid?.exitApp === 'function') {
+      window.KidSafeAndroid.exitApp();
+      return true;
+    }
+    if (typeof window.fully?.exit === 'function') {
+      window.fully.exit();
+      return true;
+    }
+  } catch {
+    // Không phải Android Kiosk
+  }
+
+  return false;
+}
+
+/**
+ * Tắt màn hình / đưa Android TV Kiosk (Fully Kiosk Browser hoặc APK Kiosk) về trạng thái ngủ
+ * -> HDMI-CEC sẽ tự động tắt TV Samsung/LG/Sony mà không cần Ubuntu hay SmartThings!
+ */
+export function turnOffKioskScreen(): boolean {
+  try {
+    if (typeof window.KidSafeAndroid?.sleepDevice === 'function') {
+      window.KidSafeAndroid.sleepDevice();
+      return true;
+    }
+    if (typeof window.fully?.turnScreenOff === 'function') {
+      window.fully.turnScreenOff();
+      return true;
+    }
+  } catch {
+    // Bỏ qua trên trình duyệt thường
   }
   return false;
 }
@@ -186,11 +234,14 @@ export function normalizeTvKey(event: KeyboardEvent): NormalizedTvKey {
   const key = event.key;
   const keyCode = event.keyCode || event.which || 0;
 
-  // 1. Nút Back (Samsung Tizen Return 10009 + Escape/Backspace cho PC)
+  // 1. Nút Back (Samsung Tizen Return 10009 + Android TV Back keyCode 4/GoBack + Escape/Backspace cho PC)
   if (
     keyCode === TIZEN_KEY_CODES.RETURN ||
+    keyCode === 4 ||
     key === 'XF86Back' ||
     key === 'Return' ||
+    key === 'GoBack' ||
+    key === 'BrowserBack' ||
     key === 'Escape' ||
     keyCode === TIZEN_KEY_CODES.ESCAPE ||
     key === 'Backspace' ||
@@ -213,8 +264,13 @@ export function normalizeTvKey(event: KeyboardEvent): NormalizedTvKey {
     return { action: 'RIGHT', key, keyCode };
   }
 
-  // 3. Nút Chọn / OK
-  if (key === 'Enter' || keyCode === TIZEN_KEY_CODES.ENTER) {
+  // 3. Nút Chọn / OK (Samsung Remote Enter 13 + Android TV DPAD_CENTER 23 / Select)
+  if (
+    key === 'Enter' ||
+    key === 'Select' ||
+    keyCode === TIZEN_KEY_CODES.ENTER ||
+    keyCode === 23
+  ) {
     return { action: 'ENTER', key, keyCode };
   }
 

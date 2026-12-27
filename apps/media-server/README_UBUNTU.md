@@ -60,9 +60,12 @@ nano .env
 ```env
 PORT=3456
 MEDIA_ROOT=/srv/kidsafe-media
-MEDIA_TOKEN=68c380e1fb7dae8745f8011736feaf1246e746412bcab437
+MEDIA_TOKEN=tao-chuoi-admin-bang-openssl-rand-hex-24
+# (Tùy chọn) Token chỉ xem Little Fox cấp cho nhà anh em — bị chặn 403 khi gọi lệnh tắt/mở TV chủ nhà
+MEDIA_VIEWER_TOKEN=tao-chuoi-viewer-rieng-bang-openssl-rand-hex-24
 SAMSUNG_TV_IP=192.168.1.100
 SAMSUNG_TV_TOKEN_FILE=/opt/kidsafe-tv/apps/media-server/.tv-token.json
+SAMSUNG_APP_ID=K1dS4f3TV1.KidSafeTV
 ```
 
 > **Mẹo:** Nên đặt **DHCP Reservation (IP tĩnh)** trên router Wi-Fi cho địa chỉ MAC của Samsung Q60B để `SAMSUNG_TV_IP` không bao giờ bị đổi.

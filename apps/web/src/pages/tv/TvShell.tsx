@@ -34,6 +34,7 @@ import {
 } from '../../lib/libraryProgress';
 import {
   fetchMediaLibraryApi,
+  MediaApiError,
   triggerLanTvPowerOffApi,
 } from '../../lib/mediaApi';
 import {
@@ -49,6 +50,7 @@ import {
   normalizeTvKey,
   registerTizenKeys,
   setTizenScreenSaver,
+  turnOffKioskScreen,
 } from '../../lib/tizenKeys';
 import type {
   CategoryName,
@@ -133,6 +135,9 @@ export function TvShell() {
   );
   const [parentActionsOpen, setParentActionsOpen] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [pageHidden, setPageHidden] = useState<boolean>(
+    typeof document !== 'undefined' ? document.hidden : false,
+  );
   const [quietBypassUntilMs, setQuietBypassUntilMs] = useState<number>(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -164,9 +169,28 @@ export function TvShell() {
     }, 4500);
   }, []);
 
-  // Đăng ký phím cứng Remote Samsung trên Tizen TV
+  // Đăng ký phím cứng Remote Samsung trên Tizen TV + lắng nghe Standby/Resume (Autorun Last App)
   useEffect(() => {
     registerTizenKeys();
+
+    const handleVisibility = () => {
+      const hidden = document.hidden;
+      setPageHidden(hidden);
+      if (hidden) {
+        setIsPlayerPlaying(false);
+      } else {
+        setNow(new Date());
+        try {
+          window.focus();
+        } catch {
+          // Bỏ qua
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () =>
+      document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
   // Đồng hồ thực mỗi giây
@@ -201,6 +225,7 @@ export function TvShell() {
   const isActivelyPlayingVideo =
     (activeView === 'player' || activeView === 'local-player') &&
     isPlayerPlaying &&
+    !pageHidden &&
     !pinModalOpen &&
     !parentActionsOpen &&
     !exitConfirmOpen &&
@@ -456,10 +481,20 @@ export function TvShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [householdId, demoMode]);
 
-  // Ưu tiên gọi Ubuntu Media Server (LAN WebSocket port 8002) để tắt TV Samsung trực tiếp;
-  // chỉ fallback sang Cloudflare Worker (SmartThings) nếu chưa cấu hình media_server_url
+  // Thứ tự ưu tiên tắt nguồn TV thông minh cho đa gia đình:
+  // 1) Android TV Kiosk / Fully Kiosk (tắt màn hình + HDMI-CEC tắt TV ngay không cần Server)
+  // 2) Ubuntu Media Server LAN (chỉ khi dùng Admin MEDIA_TOKEN; nếu gặp 403 Viewer Token thì tự bỏ qua sang bước 3)
+  // 3) Cloudflare Worker SmartThings Cloud (hỗ trợ SmartThings PAT riêng từng hộ gia đình)
   const executePowerOffCommand = useCallback(async () => {
     setPowerOffCompleted(true);
+
+    if (turnOffKioskScreen()) {
+      setPowerOffStatus(
+        'Đã đưa thiết bị Android TV Kiosk về chế độ ngủ (HDMI-CEC sẽ tự tắt TV).',
+      );
+      return;
+    }
+
     const mediaUrl = (household.media_server_url ?? '').trim();
     const mediaToken = (household.media_server_token ?? '').trim();
 
@@ -472,12 +507,17 @@ export function TvShell() {
         );
         return;
       } catch (error) {
-        setPowerOffStatus(
-          error instanceof Error
-            ? `Lỗi tắt TV qua LAN (${mediaUrl}): ${error.message}`
-            : 'Không gửi được lệnh tắt TV qua LAN.',
-        );
-        return;
+        // Nếu là 403 (nhà anh em dùng MEDIA_VIEWER_TOKEN chỉ xem Little Fox) -> rơi xuống SmartThings riêng của nhà họ
+        const isViewerForbidden =
+          error instanceof MediaApiError && error.status === 403;
+        if (!isViewerForbidden && !household.smartthings_device_id) {
+          setPowerOffStatus(
+            error instanceof Error
+              ? `Lỗi tắt TV qua LAN (${mediaUrl}): ${error.message}`
+              : 'Không gửi được lệnh tắt TV qua LAN.',
+          );
+          return;
+        }
       }
     }
 
@@ -485,11 +525,12 @@ export function TvShell() {
       const res = await triggerTvPowerOffApi({
         deviceId: household.smartthings_device_id,
         householdPin: household.pin_code,
+        smartthingsPat: household.smartthings_pat,
       });
       setPowerOffStatus(
         res.message ||
           (res.simulated
-            ? 'Đã mô phỏng tắt TV an toàn (chưa cấu hình Media Server LAN hoặc SMARTTHINGS_PAT).'
+            ? 'TV đang ở chế độ khóa đen toàn màn hình (chưa cấu hình tắt nguồn phần cứng SmartThings/LAN).'
             : 'Đã gửi lệnh tắt nguồn TV Samsung qua SmartThings thành công.'),
       );
     } catch (error) {
@@ -503,6 +544,7 @@ export function TvShell() {
     household.media_server_url,
     household.media_server_token,
     household.smartthings_device_id,
+    household.smartthings_pat,
     household.pin_code,
   ]);
 
@@ -844,6 +886,7 @@ export function TvShell() {
   }
 
   const hasAnyOverlayOpen =
+    pageHidden ||
     timer.softWarnOpen ||
     timer.hardLockOpen ||
     powerOffOpen ||

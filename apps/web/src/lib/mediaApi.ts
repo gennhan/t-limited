@@ -6,6 +6,16 @@ import type {
   MediaServerHealthResponse,
 } from '../types/tv';
 
+export class MediaApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'MediaApiError';
+    this.status = status;
+  }
+}
+
 export interface LanPowerOffApiResponse {
   ok: boolean;
   tvIp?: string;
@@ -36,18 +46,28 @@ async function readErrorText(response: Response): Promise<string> {
   }
 }
 
-/** GET ${mediaServerUrl}/api/health — kiểm tra kết nối Ubuntu Media Server */
+/** GET ${mediaServerUrl}/api/health — kiểm tra kết nối & phân quyền token (Admin vs Viewer) */
 export async function checkMediaServerHealthApi(
   mediaServerUrl: string,
+  mediaToken?: string,
 ): Promise<MediaServerHealthResponse> {
   const baseUrl = normalizeBaseUrl(mediaServerUrl);
   if (!baseUrl) {
     throw new Error('Vui lòng nhập Media Server URL trước khi kiểm tra.');
   }
 
-  const response = await fetch(`${baseUrl}/api/health`, { method: 'GET' });
+  const headers: Record<string, string> = {};
+  const trimmedToken = (mediaToken ?? '').trim();
+  if (trimmedToken) {
+    headers['X-Media-Token'] = trimmedToken;
+  }
+
+  const response = await fetch(`${baseUrl}/api/health`, {
+    method: 'GET',
+    headers,
+  });
   if (!response.ok) {
-    throw new Error(await readErrorText(response));
+    throw new MediaApiError(response.status, await readErrorText(response));
   }
 
   return (await response.json()) as MediaServerHealthResponse;
@@ -134,7 +154,8 @@ export async function triggerLanTvPowerOffApi(
     | null;
 
   if (!response.ok) {
-    throw new Error(
+    throw new MediaApiError(
+      response.status,
       payload?.error || payload?.message || `HTTP ${response.status}`,
     );
   }
@@ -171,7 +192,8 @@ export async function triggerLanLaunchAppApi(
     | null;
 
   if (!response.ok) {
-    throw new Error(
+    throw new MediaApiError(
+      response.status,
       payload?.error || payload?.message || `HTTP ${response.status}`,
     );
   }
