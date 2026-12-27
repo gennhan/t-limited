@@ -1,0 +1,100 @@
+name: Build Android TV Kiosk APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/android-kiosk/**'
+      - '.github/workflows/build-android-kiosk.yml'
+  workflow_dispatch:
+    inputs:
+      tv_url:
+        description: 'URL màn hình TV KidSafe (mặc định production Cloudflare Pages)'
+        required: false
+        default: 'https://t-limited.pages.dev/tv'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Release APK (KidSafeTV-Kiosk.apk)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Prepare Release Keystore (50-year validity)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          KS_PATH="${RUNNER_TEMP}/kidsafe-release.jks"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASS" ]; then
+            echo "Sử dụng Keystore cố định từ GitHub Secrets."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KS_PATH"
+            KS_PASS="$ANDROID_KEYSTORE_PASS"
+            KEY_ALIAS="${ANDROID_KEY_ALIAS:-kidsafetv}"
+            KEY_PASS="${ANDROID_KEY_PASS:-$KS_PASS}"
+          else
+            echo "Tạo chứng chỉ ký Release mới thời hạn 50 năm (18250 ngày) cho bản build này."
+            KS_PASS="KidSafeTV_Release_2026"
+            KEY_ALIAS="kidsafetv"
+            KEY_PASS="$KS_PASS"
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 18250 \
+              -alias "$KEY_ALIAS" \
+              -storepass "$KS_PASS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=KidSafe TV Kiosk, OU=Family, O=KidSafe, L=Hanoi, C=VN"
+          fi
+
+          echo "KIDSAFE_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+          echo "KIDSAFE_KEYSTORE_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          echo "KIDSAFE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KIDSAFE_KEY_PASS=$KEY_PASS" >> "$GITHUB_ENV"
+
+      - name: Build KidSafe TV Kiosk Release APK
+        env:
+          TV_URL: ${{ github.event.inputs.tv_url || 'https://t-limited.pages.dev/tv' }}
+        run: |
+          echo "Building APK pointing to: $TV_URL"
+          gradle --no-daemon -p apps/android-kiosk assembleRelease "-PKIDSAFE_TV_URL=${TV_URL}"
+
+      - name: Package & Inspect APK
+        run: |
+          mkdir -p dist-apk
+          APK_SRC="apps/android-kiosk/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "Không tìm thấy file $APK_SRC"
+            ls -la apps/android-kiosk/app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          cp "$APK_SRC" dist-apk/KidSafeTV-Kiosk.apk
+          ls -lh dist-apk/KidSafeTV-Kiosk.apk
+
+      - name: Upload KidSafeTV-Kiosk.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KidSafeTV-Kiosk-APK
+          path: dist-apk/KidSafeTV-Kiosk.apk
+          retention-days: 90
