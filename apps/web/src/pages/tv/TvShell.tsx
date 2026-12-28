@@ -1263,7 +1263,7 @@ export function TvShell() {
           role="dialog"
           aria-modal="true"
           aria-label="Tùy chọn Phụ huynh"
-          className="fixed top-0 right-0 bottom-0 left-0 z-[55] flex items-center justify-center bg-[#0c0e22]/92 p-6"
+          className="fixed top-0 right-0 bottom-0 left-0 z-[55] flex items-center justify-center bg-[#0c0e22]/90 p-6"
         >
           <div className="w-full max-w-xl rounded-3xl bg-[#151936] border-2 border-[#38bdf8]/40 p-8 space-y-6 shadow-2xl">
             <div className="flex items-center gap-3">

@@ -511,7 +511,7 @@ export function TvPlayer({
           </div>
 
           {/* OSD Dưới: Thanh tiến độ + Nút Play/Pause, Tua ±15s, Quay lại */}
-          <div className="rounded-3xl bg-[#0c0e22]/92 border border-[#93b2ff]/30 p-6 space-y-5 pointer-events-auto">
+          <div className="rounded-3xl bg-[#0c0e22]/95 border border-[#93b2ff]/35 p-6 space-y-5 shadow-2xl pointer-events-auto">
             {/* Thanh tiến độ video */}
             <div className="space-y-2">
               <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#1e254b]">
@@ -520,9 +520,9 @@ export function TvPlayer({
                   style={{ width: `${progressRatio}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-base lg:text-lg font-bold text-slate-200 tabular-nums">
+              <div className="flex items-center justify-between text-base lg:text-lg font-bold text-slate-100 tabular-nums">
                 <span>{formatDurationSeconds(currentTime)}</span>
-                <span className="text-sm font-medium text-slate-400">
+                <span className="text-sm font-medium text-slate-300">
                   {osdNavActive
                     ? '◄ ► Chọn nút • Enter Thực hiện • Esc Quay lại'
                     : '◄ ► Tua ±15s • ▲ ▼ Mở thanh nút • Enter Tạm dừng • Esc Quay lại'}

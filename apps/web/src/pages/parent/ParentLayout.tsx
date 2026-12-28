@@ -335,7 +335,7 @@ export function ParentLayout() {
             type="button"
             onClick={handleLogout}
             aria-label="Đăng xuất"
-            className="flex items-center gap-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/25 px-3 py-2 text-xs font-extrabold text-white transition"
+            className="min-h-[40px] flex items-center gap-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/25 px-3 py-2 text-xs font-extrabold text-white transition"
           >
             <LogOut className="h-4 w-4" />
             <span>Đổi TV</span>

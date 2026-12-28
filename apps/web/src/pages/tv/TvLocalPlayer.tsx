@@ -605,7 +605,7 @@ export function TvLocalPlayer({
           </div>
 
           {/* OSD Dưới: Thanh tiến độ + 6 nút điều khiển */}
-          <div className="rounded-3xl bg-[#0c0e22]/92 border border-[#93b2ff]/30 p-6 space-y-5 pointer-events-auto">
+          <div className="rounded-3xl bg-[#0c0e22]/95 border border-[#93b2ff]/35 p-6 space-y-5 shadow-2xl pointer-events-auto">
             <div className="space-y-2">
               <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#1e254b]">
                 <div
@@ -613,9 +613,9 @@ export function TvLocalPlayer({
                   style={{ width: `${progressRatio}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-base lg:text-lg font-bold text-slate-200 tabular-nums">
+              <div className="flex items-center justify-between text-base lg:text-lg font-bold text-slate-100 tabular-nums">
                 <span>{formatDurationSeconds(currentTime)}</span>
-                <span className="text-sm font-medium text-slate-400">
+                <span className="text-sm font-medium text-slate-300">
                   {osdNavActive
                     ? '◄ ► Chọn nút • OK/Enter Thực hiện • Return Quay lại'
                     : '◄ ► Tua ±15s • ▲ ▼ Mở thanh nút • OK Tạm dừng • Return Quay lại'}
@@ -637,7 +637,7 @@ export function TvLocalPlayer({
                 className={`flex items-center gap-2 rounded-2xl border px-5 py-3.5 text-lg font-bold cursor-pointer ${
                   prevEpisode
                     ? 'bg-[#1a2742] border-slate-600 text-white'
-                    : 'bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed'
+                    : 'bg-[#151936] border-[#2d3561] text-slate-400 cursor-not-allowed'
                 } ${tvFocusClass(osdNav.isFocused('osd-prev'))}`}
               >
                 <SkipBack className="h-5 w-5" />
@@ -710,7 +710,7 @@ export function TvLocalPlayer({
                 className={`flex items-center gap-2 rounded-2xl border px-5 py-3.5 text-lg font-bold cursor-pointer ${
                   nextEpisode
                     ? 'bg-[#1a2742] border-slate-600 text-white'
-                    : 'bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed'
+                    : 'bg-[#151936] border-[#2d3561] text-slate-400 cursor-not-allowed'
                 } ${tvFocusClass(osdNav.isFocused('osd-next'))}`}
               >
                 <span>Tập sau</span>

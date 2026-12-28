@@ -705,7 +705,7 @@ export function SettingsTab({
                 setQuietEndTime(preset.end);
                 setQuietLabel(preset.label);
               }}
-              className="rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 transition"
+              className="min-h-[40px] rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 transition"
             >
               {preset.name}
             </button>
@@ -807,7 +807,7 @@ export function SettingsTab({
                 key={mins}
                 type="button"
                 onClick={() => setDailyLimit(mins)}
-                className={`rounded-xl px-3.5 py-2 text-xs font-bold border transition ${
+                className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-bold border transition ${
                   dailyLimit === mins
                     ? 'bg-indigo-600 border-indigo-600 text-white'
                     : 'bg-slate-50 border-slate-200 text-slate-700'
@@ -843,7 +843,7 @@ export function SettingsTab({
                 key={mins}
                 type="button"
                 onClick={() => setSoftWarnInterval(mins)}
-                className={`rounded-xl px-3.5 py-2 text-xs font-bold border transition ${
+                className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-bold border transition ${
                   softWarnInterval === mins
                     ? 'bg-sky-600 border-sky-600 text-white'
                     : 'bg-slate-50 border-slate-200 text-slate-700'

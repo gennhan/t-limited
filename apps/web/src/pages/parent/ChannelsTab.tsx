@@ -213,7 +213,7 @@ export function ChannelsTab({
                   key={cat}
                   type="button"
                   onClick={() => setCategory(cat)}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-bold border transition ${
+                  className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-bold border transition ${
                     selected
                       ? 'bg-gradient-to-r from-[#ff4d8d] to-[#2563eb] border-transparent text-white shadow-sm'
                       : 'bg-[#f6f8ff] border-[#dbe4ff] text-slate-700 hover:bg-[#edf2ff]'
@@ -291,11 +291,11 @@ export function ChannelsTab({
                     <div className="text-sm font-extrabold text-slate-900 truncate">
                       {ch.title}
                     </div>
-                    <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500">
-                      <span className="rounded-md bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5">
+                    <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 min-w-0">
+                      <span className="whitespace-nowrap shrink-0 rounded-md bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5">
                         {ch.category}
                       </span>
-                      <span className="truncate">
+                      <span className="truncate min-w-0">
                         {ch.channel_handle || ch.channel_id}
                       </span>
                     </div>
