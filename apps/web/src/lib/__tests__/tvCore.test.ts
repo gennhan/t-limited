@@ -5,6 +5,7 @@ import {
   formatWatchedSummary,
   isWithinQuietHours,
 } from '../../data/mockData';
+import { normalizeMediaServerUrl } from '../mediaApi';
 import { normalizeTvKey } from '../tizenKeys';
 
 describe('isWithinQuietHours', () => {
@@ -84,5 +85,15 @@ describe('format helpers', () => {
     expect(formatWatchedSummary(0)).toBe('0 giây');
     expect(formatWatchedSummary(125)).toBe('2p 05s');
     expect(formatDurationSeconds(65)).toBe('01:05');
+  });
+
+  it('chuẩn hóa Media Server URL tự thêm https:// và bỏ dấu gạch chéo thừa', () => {
+    expect(normalizeMediaServerUrl('  media.example.com///  ')).toBe(
+      'https://media.example.com',
+    );
+    expect(normalizeMediaServerUrl('http://192.168.1.10:3456/')).toBe(
+      'http://192.168.1.10:3456',
+    );
+    expect(normalizeMediaServerUrl('   ')).toBe('');
   });
 });

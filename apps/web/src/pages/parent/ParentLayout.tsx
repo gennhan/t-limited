@@ -90,9 +90,12 @@ export function ParentLayout() {
   const showNotify = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-    }, 3500);
+    toastTimerRef.current = window.setTimeout(
+      () => {
+        setToast(null);
+      },
+      isError ? 6000 : 3500,
+    );
   }, []);
 
   useEffect(() => {
@@ -170,6 +173,25 @@ export function ParentLayout() {
       .on(
         'postgres_changes',
         {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'households',
+          filter: `id=eq.${householdId}`,
+        },
+        () => {
+          window.localStorage.removeItem(PARENT_SESSION_KEY);
+          setHouseholdId(null);
+          setHousehold(null);
+          setActiveTab('dashboard');
+          showNotify(
+            'Phiên TV này đã bị xóa hoặc đặt lại. Vui lòng ghép đôi lại với mã 6 số đang hiện trên TV.',
+            true,
+          );
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
           event: '*',
           schema: 'public',
           table: 'daily_usage',
@@ -199,7 +221,7 @@ export function ParentLayout() {
     return () => {
       void supabase?.removeChannel(channel);
     };
-  }, [householdId, loadChannels]);
+  }, [householdId, loadChannels, showNotify]);
 
   const handleLoginSuccess = (loggedIn: HouseholdConfig) => {
     window.localStorage.setItem(PARENT_SESSION_KEY, loggedIn.id);
@@ -372,6 +394,7 @@ export function ParentLayout() {
             onHouseholdUpdated={setHousehold}
             onTimetableUpdated={setTimetable}
             onNotify={showNotify}
+            onSessionInvalidated={handleLogout}
           />
         )}
       </main>

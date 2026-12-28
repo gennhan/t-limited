@@ -111,6 +111,15 @@ export async function fetchHouseholdByPairingCode(
   return (data as HouseholdConfig | null) ?? null;
 }
 
+export class HouseholdNotFoundError extends Error {
+  constructor(
+    message = 'Phiên TV này không còn tồn tại (mã TV cũ hoặc đã bị xóa). Vui lòng bấm "Đổi TV" để ghép đôi lại với mã 6 số đang hiện trên TV.',
+  ) {
+    super(message);
+    this.name = 'HouseholdNotFoundError';
+  }
+}
+
 export async function updateHousehold(
   householdId: string,
   patch: Partial<
@@ -143,9 +152,17 @@ export async function updateHousehold(
     .update(patch)
     .eq('id', householdId)
     .select('*')
-    .single();
+    .maybeSingle();
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (error.code === 'PGRST116') {
+      throw new HouseholdNotFoundError();
+    }
+    throw new Error(error.message);
+  }
+  if (!data) {
+    throw new HouseholdNotFoundError();
+  }
   return data as HouseholdConfig;
 }
 

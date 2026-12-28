@@ -21,9 +21,14 @@ import {
 import { EMPTY_TIMETABLE_TEMPLATE } from '../../data/mockData';
 import {
   checkMediaServerHealthApi,
+  normalizeMediaServerUrl,
   triggerLanTvPowerOffApi,
 } from '../../lib/mediaApi';
-import { updateHousehold, upsertTimetables } from '../../lib/supabase';
+import {
+  HouseholdNotFoundError,
+  updateHousehold,
+  upsertTimetables,
+} from '../../lib/supabase';
 import type { HouseholdConfig, TimetableDay } from '../../types/tv';
 
 interface SettingsTabProps {
@@ -33,6 +38,7 @@ interface SettingsTabProps {
   onHouseholdUpdated: (household: HouseholdConfig) => void;
   onTimetableUpdated: (timetable: TimetableDay[]) => void;
   onNotify: (message: string, isError?: boolean) => void;
+  onSessionInvalidated?: () => void;
 }
 
 const DAILY_LIMIT_PRESETS = [30, 45, 60, 90, 120];
@@ -65,6 +71,7 @@ export function SettingsTab({
   onHouseholdUpdated,
   onTimetableUpdated,
   onNotify,
+  onSessionInvalidated,
 }: SettingsTabProps) {
   // Form 0: Thư viện Video nội bộ & Điều khiển LAN
   const [mediaServerUrl, setMediaServerUrl] = useState(
@@ -193,12 +200,22 @@ export function SettingsTab({
 
   const handleSaveMediaConfig = async (event: FormEvent) => {
     event.preventDefault();
+    const normalizedUrl = normalizeMediaServerUrl(mediaServerUrl);
+    const trimmedToken = mediaServerToken.trim();
+    if (normalizedUrl !== mediaServerUrl) {
+      setMediaServerUrl(normalizedUrl);
+    }
+
     if (isDemoMode) {
       onHouseholdUpdated({
         ...household,
-        media_server_url: mediaServerUrl.trim().replace(/\/+$/, ''),
-        media_server_token: mediaServerToken.trim(),
+        media_server_url: normalizedUrl,
+        media_server_token: trimmedToken,
         library_only_mode: libraryOnlyMode,
+      });
+      setHealthBanner({
+        ok: true,
+        text: '[Demo] Đã lưu cấu hình Thư viện & LAN!',
       });
       onNotify('[Demo] Đã lưu cấu hình Thư viện & LAN!');
       return;
@@ -206,23 +223,26 @@ export function SettingsTab({
     setSavingLibrary(true);
     try {
       const updated = await updateHousehold(household.id, {
-        media_server_url: mediaServerUrl.trim().replace(/\/+$/, ''),
-        media_server_token: mediaServerToken.trim(),
+        media_server_url: normalizedUrl,
+        media_server_token: trimmedToken,
         library_only_mode: libraryOnlyMode,
       });
       onHouseholdUpdated(updated);
-      onNotify(
-        libraryOnlyMode
-          ? 'Đã lưu cấu hình! TV đang bật chế độ CHỈ THƯ VIỆN (ẩn hoàn toàn YouTube).'
-          : 'Đã lưu cấu hình Thư viện Video nội bộ & Điều khiển LAN!',
-      );
+      const okMsg = libraryOnlyMode
+        ? 'Đã lưu cấu hình! TV đang bật chế độ CHỈ THƯ VIỆN (ẩn hoàn toàn YouTube).'
+        : 'Đã lưu cấu hình Thư viện Video nội bộ & Điều khiển LAN!';
+      setHealthBanner({ ok: true, text: okMsg });
+      onNotify(okMsg);
     } catch (error) {
-      onNotify(
+      const errMsg =
         error instanceof Error
           ? error.message
-          : 'Không lưu được cấu hình Media Server (kiểm tra đã chạy migration 002).',
-        true,
-      );
+          : 'Không lưu được cấu hình Media Server (kiểm tra đã chạy migration 002).';
+      setHealthBanner({ ok: false, text: errMsg });
+      onNotify(errMsg, true);
+      if (error instanceof HouseholdNotFoundError) {
+        onSessionInvalidated?.();
+      }
     } finally {
       setSavingLibrary(false);
     }
@@ -331,6 +351,9 @@ export function SettingsTab({
           : 'Lưu khung giờ thất bại (kiểm tra đã chạy migration 004_quiet_hours.sql).',
         true,
       );
+      if (error instanceof HouseholdNotFoundError) {
+        onSessionInvalidated?.();
+      }
     } finally {
       setSavingQuiet(false);
     }
@@ -381,6 +404,9 @@ export function SettingsTab({
         error instanceof Error ? error.message : 'Lưu cài đặt thất bại.',
         true,
       );
+      if (error instanceof HouseholdNotFoundError) {
+        onSessionInvalidated?.();
+      }
     } finally {
       setSavingGeneral(false);
     }
@@ -461,6 +487,9 @@ export function SettingsTab({
         error instanceof Error ? error.message : 'Lưu thời khóa biểu thất bại.',
         true,
       );
+      if (error instanceof HouseholdNotFoundError) {
+        onSessionInvalidated?.();
+      }
     } finally {
       setSavingTimetable(false);
     }
@@ -470,6 +499,7 @@ export function SettingsTab({
     <div className="space-y-4">
       {/* PHẦN 0: THƯ VIỆN VIDEO NỘI BỘ (LITTLE FOX) & ĐIỀU KHIỂN LAN */}
       <form
+        noValidate
         onSubmit={handleSaveMediaConfig}
         className="rounded-3xl bg-white border-2 border-emerald-200 p-5 shadow-sm space-y-4"
       >

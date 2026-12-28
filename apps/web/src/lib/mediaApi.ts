@@ -24,8 +24,15 @@ export interface LanPowerOffApiResponse {
   error?: string;
 }
 
+export function normalizeMediaServerUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 function normalizeBaseUrl(rawUrl: string): string {
-  return rawUrl.trim().replace(/\/+$/, '');
+  return normalizeMediaServerUrl(rawUrl);
 }
 
 function resolveAssetUrl(baseUrl: string, rawPathOrUrl: string): string {
