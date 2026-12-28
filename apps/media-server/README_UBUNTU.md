@@ -88,9 +88,27 @@ chmod +x /opt/kidsafe-tv/apps/media-server/scripts/audit-media.sh
 
 ---
 
-## 4. Chạy 24/24 bằng `systemd`
+## 4. Chạy 24/24 bằng `systemd` (Hỗ trợ Chế độ 1A: Google Drive 5TB `rclone mount`)
 
-1. Kiểm tra lại `User=` và đường dẫn `WorkingDirectory=` trong file `kidsafe-media.service` cho khớp tài khoản Ubuntu của bạn (mặc định là `ubuntu` và `/opt/kidsafe-tv/apps/media-server`).
+### (Tùy chọn — Chế độ 1A) Gắn kho 5TB Google Drive Read-Only vào `/srv/kidsafe-media`
+Sau khi cài `rclone` + `fuse3` và tạo remote `gdrive` (dùng OAuth Client ID cá nhân đã bấm **Publish App** để không hết hạn 7 ngày):
+
+```bash
+sudo mkdir -p /srv/kidsafe-media /var/cache/rclone-kidsafe /var/cache/kidsafe-thumbs
+sudo chown -R gennhan:gennhan /srv/kidsafe-media /var/cache/rclone-kidsafe /var/cache/kidsafe-thumbs
+sudo sed -i 's/^#user_allow_other/user_allow_other/' /etc/fuse.conf
+
+# Cài unit rclone tối ưu streaming (VFS cache 30G, chunk 8M, read-ahead 32M, tự làm ấm cây thư mục)
+sudo cp /opt/kidsafe-tv/apps/media-server/rclone-kidsafe.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rclone-kidsafe.service
+```
+
+> Trong `apps/media-server/.env`, nhớ đặt **`THUMBS_DIR=/var/cache/kidsafe-thumbs`** để ảnh thu nhỏ lưu trên SSD cục bộ, tương thích 100% với mount `--read-only`.
+
+### Bật dịch vụ `kidsafe-media.service`
+
+1. Kiểm tra lại `User=` và đường dẫn `WorkingDirectory=` trong file `kidsafe-media.service` (đã cấu hình sẵn `User=gennhan` và `After=rclone-kidsafe.service` để tự chạy đúng thứ tự sau khi mất điện).
 2. Cài và bật dịch vụ:
 
 ```bash
@@ -99,13 +117,14 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now kidsafe-media.service
 
 # Kiểm tra trạng thái & log
-sudo systemctl status kidsafe-media.service
+sudo systemctl status rclone-kidsafe.service kidsafe-media.service --no-pager
 journalctl -u kidsafe-media.service -f
 ```
 
-3. Kiểm tra nhanh từ terminal Ubuntu:
+3. Đo kiểm nhanh hiệu năng (mục tiêu Library `< 50ms` warm, Stream TTFB `< 150ms` warm):
 ```bash
-curl http://127.0.0.1:3456/api/health
+curl -s http://127.0.0.1:3456/api/health
+curl -s -I -H "X-Media-Token: <TOKEN>" "http://127.0.0.1:3456/api/library" | grep -iE 'x-library-cache|x-response-time'
 ```
 
 ---

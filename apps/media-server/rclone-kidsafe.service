@@ -1,0 +1,41 @@
+[Unit]
+Description=KidSafe TV - Google Drive 5TB High-Speed Streaming Mount (Mode 1A)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=gennhan
+Group=gennhan
+# Tự dọn xác FUSE bị treo sau sự cố mất điện trước khi mount mới
+ExecStartPre=-/bin/fusermount3 -uz /srv/kidsafe-media
+ExecStartPre=/bin/mkdir -p /srv/kidsafe-media /var/cache/rclone-kidsafe /var/cache/kidsafe-thumbs
+ExecStart=/usr/bin/rclone mount gdrive:KidSafe-Media /srv/kidsafe-media \
+  --config=/home/gennhan/.config/rclone/rclone.conf \
+  --read-only \
+  --allow-other \
+  --no-modtime \
+  --vfs-cache-mode full \
+  --cache-dir=/var/cache/rclone-kidsafe \
+  --vfs-cache-max-size 30G \
+  --vfs-cache-min-free-space 10G \
+  --vfs-cache-max-age 336h \
+  --vfs-read-chunk-size 8M \
+  --vfs-read-chunk-size-limit 64M \
+  --vfs-read-ahead 32M \
+  --buffer-size 16M \
+  --dir-cache-time 24h \
+  --poll-interval 1m \
+  --rc \
+  --rc-addr=127.0.0.1:5572 \
+  --rc-no-auth \
+  --umask 022 \
+  --log-level INFO
+# Làm ấm toàn bộ cây thư mục 5TB vào RAM chỉ trong 1 request API ngay sau khi mount
+ExecStartPost=/bin/sh -c 'sleep 2 && /usr/bin/rclone rc --url=http://127.0.0.1:5572 vfs/refresh recursive=true _async=true'
+ExecStop=/bin/fusermount3 -uz /srv/kidsafe-media
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

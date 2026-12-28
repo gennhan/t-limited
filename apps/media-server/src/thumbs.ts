@@ -15,6 +15,44 @@ const execFileAsync = promisify(execFile);
 
 const inFlightThumbJobs = new Map<string, Promise<string>>();
 
+/**
+ * Hàng đợi giới hạn số tiến trình ffmpeg chạy đồng thời (mặc định 2)
+ * nhằm tránh "bão thumbnail" kéo hàng chục file MP4 cùng lúc trên rclone mount gây giật video đang phát.
+ */
+export function createConcurrencyLimiter(maxConcurrent: number) {
+  const limit = Math.max(1, Math.floor(maxConcurrent));
+  let active = 0;
+  const queue: Array<() => void> = [];
+
+  const next = () => {
+    if (active >= limit) return;
+    const task = queue.shift();
+    if (task) task();
+  };
+
+  return function runLimited<T>(fn: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const execute = () => {
+        active += 1;
+        fn()
+          .then(resolve, reject)
+          .finally(() => {
+            active -= 1;
+            next();
+          });
+      };
+
+      if (active < limit) {
+        execute();
+      } else {
+        queue.push(execute);
+      }
+    });
+  };
+}
+
+const runFfmpegLimited = createConcurrencyLimiter(config.maxThumbConcurrency);
+
 function getImageContentType(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.png') return 'image/png';
@@ -60,7 +98,7 @@ async function ensureVideoThumbnail(
   videoAbsPath: string,
   normalizedRelativePath: string,
 ): Promise<string> {
-  const thumbsDir = path.join(config.mediaRoot, '.thumbs');
+  const thumbsDir = config.thumbsDir;
   const hash = sha1Hex(normalizedRelativePath);
   const thumbPath = path.join(thumbsDir, `${hash}.jpg`);
 
@@ -73,7 +111,12 @@ async function ensureVideoThumbnail(
     return existingJob;
   }
 
-  const job = (async () => {
+  const job = runFfmpegLimited(async () => {
+    // Kiểm tra lại cache lần 2 phòng trường hợp vừa có job khác tạo xong trong lúc chờ hàng đợi
+    if (await fileExists(thumbPath)) {
+      return thumbPath;
+    }
+
     await fs.mkdir(thumbsDir, { recursive: true });
     const tmpPath = path.join(thumbsDir, `${hash}.${Date.now()}.tmp.jpg`);
 
@@ -93,10 +136,10 @@ async function ensureVideoThumbnail(
     } catch (error) {
       await fs.unlink(tmpPath).catch(() => undefined);
       throw error;
-    } finally {
-      inFlightThumbJobs.delete(hash);
     }
-  })();
+  }).finally(() => {
+    inFlightThumbJobs.delete(hash);
+  });
 
   inFlightThumbJobs.set(hash, job);
   return job;
@@ -106,7 +149,7 @@ async function ensureVideoThumbnail(
  * GET /api/thumb?path=<relativePath>&token=...
  * - Nếu là thư mục Series có cover.jpg/cover.png -> trả trực tiếp
  * - Nếu không (hoặc là file video) -> trích 1 khung hình ở giây thứ 4 bằng ffmpeg (480px JPEG)
- *   và lưu cache vĩnh viễn vào ${MEDIA_ROOT}/.thumbs/<sha1>.jpg
+ *   và lưu cache vĩnh viễn vào THUMBS_DIR (mặc định ổ SSD cục bộ, không ghi ngược lên Google Drive)
  */
 export async function handleThumbRequest(
   req: Request,

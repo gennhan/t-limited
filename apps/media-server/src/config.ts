@@ -5,18 +5,33 @@ import path from 'node:path';
 export interface MediaServerConfig {
   port: number;
   mediaRoot: string;
+  thumbsDir: string;
   mediaToken: string;
   mediaViewerToken: string;
   samsungTvIp: string;
   samsungTvTokenFile: string;
   samsungAppId: string;
+  libraryCacheTtlMs: number;
+  maxRangeChunkBytes: number;
+  maxThumbConcurrency: number;
 }
 
-const rawPort = Number.parseInt(process.env.PORT ?? '3456', 10);
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number.parseInt(raw ?? '', 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+const mediaRoot = path.resolve(process.env.MEDIA_ROOT || '/srv/kidsafe-media');
+const rawThumbsDir = (process.env.THUMBS_DIR ?? '').trim();
+const maxRangeChunkMb = parsePositiveInt(process.env.MAX_RANGE_CHUNK_MB, 4);
 
 export const config: MediaServerConfig = {
-  port: Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 3456,
-  mediaRoot: path.resolve(process.env.MEDIA_ROOT || '/srv/kidsafe-media'),
+  port: parsePositiveInt(process.env.PORT, 3456),
+  mediaRoot,
+  // Tách thư mục cache thumbnail sang SSD cục bộ để tương thích 100% với rclone mount --read-only
+  thumbsDir: rawThumbsDir
+    ? path.resolve(rawThumbsDir)
+    : path.join(mediaRoot, '.thumbs'),
   mediaToken: (process.env.MEDIA_TOKEN ?? '').trim(),
   mediaViewerToken: (process.env.MEDIA_VIEWER_TOKEN ?? '').trim(),
   samsungTvIp: (process.env.SAMSUNG_TV_IP ?? '').trim(),
@@ -24,6 +39,12 @@ export const config: MediaServerConfig = {
     process.env.SAMSUNG_TV_TOKEN_FILE || './.tv-token.json',
   ),
   samsungAppId: (process.env.SAMSUNG_APP_ID ?? 'K1dS4f3TV1.KidSafeTV').trim(),
+  libraryCacheTtlMs: parsePositiveInt(process.env.LIBRARY_CACHE_TTL_MS, 60_000),
+  maxRangeChunkBytes: maxRangeChunkMb * 1024 * 1024,
+  maxThumbConcurrency: Math.min(
+    8,
+    parsePositiveInt(process.env.MAX_THUMB_CONCURRENCY, 2),
+  ),
 };
 
 export const ALLOWED_VIDEO_EXTENSIONS = new Set(['.mp4', '.m4v', '.webm']);
@@ -50,7 +71,7 @@ export function verifyTokenConstantTime(
  * - Bắt buộc `path.resolve` cuối cùng phải nằm trong `MEDIA_ROOT`
  */
 export function resolveSafeMediaPath(
-  mediaRoot: string,
+  mediaRootDir: string,
   rawRelativePath: string,
 ): { absPath: string; normalizedRelativePath: string } | null {
   if (!rawRelativePath || rawRelativePath.includes('\0')) {
@@ -77,7 +98,7 @@ export function resolveSafeMediaPath(
     }
   }
 
-  const resolvedRoot = path.resolve(mediaRoot);
+  const resolvedRoot = path.resolve(mediaRootDir);
   const absPath = path.resolve(resolvedRoot, ...segments);
 
   if (

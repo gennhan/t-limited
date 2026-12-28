@@ -14,15 +14,79 @@ function getVideoMimeType(filePath: string): string {
   return 'video/mp4';
 }
 
+export interface ParsedByteRange {
+  start: number;
+  end: number;
+  chunkSize: number;
+}
+
+/**
+ * Phân tích HTTP Range chuẩn RFC 7233 kèm giới hạn mảnh tối đa cho yêu cầu mở `bytes=start-`
+ * (mặc định 4 MB) để tối ưu độ mượt khi tua trên rclone mount Google Drive & Cloudflare Tunnel.
+ */
+export function parseRangeHeader(
+  rangeHeader: string,
+  fileSize: number,
+  maxOpenEndedChunkBytes: number,
+): ParsedByteRange | null {
+  if (fileSize <= 0) return null;
+
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return null;
+
+  const rawStart = match[1];
+  const rawEnd = match[2];
+
+  let start: number;
+  let end: number;
+
+  if (rawStart === '' && rawEnd !== '') {
+    // Suffix byte range: bytes=-500
+    const suffixLength = Number.parseInt(rawEnd, 10);
+    if (!Number.isFinite(suffixLength) || suffixLength <= 0) {
+      return null;
+    }
+    start = Math.max(0, fileSize - suffixLength);
+    end = fileSize - 1;
+  } else {
+    start = Number.parseInt(rawStart, 10);
+    if (!Number.isFinite(start) || start < 0 || start >= fileSize) {
+      return null;
+    }
+
+    if (rawEnd === '') {
+      // Yêu cầu mở `bytes=start-`: cắt mảnh tối đa (VD 4 MB) để trình phát nhận khung hình đầu nhanh & tua không kéo thừa dữ liệu
+      const cappedEnd =
+        maxOpenEndedChunkBytes > 0
+          ? start + maxOpenEndedChunkBytes - 1
+          : fileSize - 1;
+      end = Math.min(fileSize - 1, cappedEnd);
+    } else {
+      end = Number.parseInt(rawEnd, 10);
+      if (!Number.isFinite(end) || end < start) {
+        return null;
+      }
+      end = Math.min(end, fileSize - 1);
+    }
+  }
+
+  return {
+    start,
+    end,
+    chunkSize: end - start + 1,
+  };
+}
+
 /**
  * GET /api/stream?path=<relativePath>&token=...
  * Hỗ trợ đầy đủ HTTP Range Requests (206 Partial Content, Accept-Ranges: bytes)
- * để Samsung TV Tizen 6.5 tua video mượt tức thì.
+ * tối ưu cho Samsung Tizen, Android TV Kiosk & rclone mount Google Drive 5TB.
  */
 export async function handleStreamRequest(
   req: Request,
   res: Response,
 ): Promise<void> {
+  const startedAt = Date.now();
   const rawPath = typeof req.query.path === 'string' ? req.query.path : '';
   const resolved = resolveSafeMediaPath(config.mediaRoot, rawPath);
 
@@ -60,6 +124,7 @@ export async function handleStreamRequest(
   // Nếu là HEAD request (trình phát kiểm tra kích thước trước)
   if (req.method === 'HEAD') {
     res.setHeader('Content-Length', String(fileSize));
+    res.setHeader('X-Response-Time', `${Date.now() - startedAt}ms`);
     res.status(200).end();
     return;
   }
@@ -69,8 +134,11 @@ export async function handleStreamRequest(
       'Content-Length': fileSize,
       'Content-Type': contentType,
       'Accept-Ranges': 'bytes',
+      'X-Response-Time': `${Date.now() - startedAt}ms`,
     });
-    const fullStream = fs.createReadStream(resolved.absPath);
+    const fullStream = fs.createReadStream(resolved.absPath, {
+      highWaterMark: 256 * 1024,
+    });
     req.on('close', () => fullStream.destroy());
     fullStream.on('error', () => {
       if (!res.headersSent) res.status(500).end();
@@ -80,58 +148,32 @@ export async function handleStreamRequest(
     return;
   }
 
-  // Parse Range: bytes=<start>-<end>
-  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-  if (!match) {
+  const parsed = parseRangeHeader(
+    rangeHeader,
+    fileSize,
+    config.maxRangeChunkBytes,
+  );
+  if (!parsed) {
     res.setHeader('Content-Range', `bytes */${fileSize}`);
     res.status(416).end();
     return;
   }
 
-  const rawStart = match[1];
-  const rawEnd = match[2];
-
-  let start: number;
-  let end: number;
-
-  if (rawStart === '' && rawEnd !== '') {
-    // Suffix byte range: bytes=-500
-    const suffixLength = Number.parseInt(rawEnd, 10);
-    if (!Number.isFinite(suffixLength) || suffixLength <= 0) {
-      res.setHeader('Content-Range', `bytes */${fileSize}`);
-      res.status(416).end();
-      return;
-    }
-    start = Math.max(0, fileSize - suffixLength);
-    end = fileSize - 1;
-  } else {
-    start = Number.parseInt(rawStart, 10);
-    end = rawEnd === '' ? fileSize - 1 : Number.parseInt(rawEnd, 10);
-  }
-
-  if (
-    !Number.isFinite(start) ||
-    !Number.isFinite(end) ||
-    start < 0 ||
-    start >= fileSize ||
-    end < start
-  ) {
-    res.setHeader('Content-Range', `bytes */${fileSize}`);
-    res.status(416).end();
-    return;
-  }
-
-  end = Math.min(end, fileSize - 1);
-  const chunkSize = end - start + 1;
+  const { start, end, chunkSize } = parsed;
 
   res.writeHead(206, {
     'Content-Range': `bytes ${start}-${end}/${fileSize}`,
     'Accept-Ranges': 'bytes',
     'Content-Length': chunkSize,
     'Content-Type': contentType,
+    'X-Response-Time': `${Date.now() - startedAt}ms`,
   });
 
-  const stream = fs.createReadStream(resolved.absPath, { start, end });
+  const stream = fs.createReadStream(resolved.absPath, {
+    start,
+    end,
+    highWaterMark: 256 * 1024,
+  });
   req.on('close', () => stream.destroy());
   stream.on('error', () => {
     if (!res.headersSent) res.status(500).end();

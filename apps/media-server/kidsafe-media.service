@@ -1,11 +1,12 @@
 [Unit]
 Description=KidSafe TV Local Media Server & Samsung TV LAN Controller
-After=network-online.target
-Wants=network-online.target
+After=network-online.target rclone-kidsafe.service
+Wants=network-online.target rclone-kidsafe.service
 
 [Service]
 Type=simple
-User=ubuntu
+User=gennhan
+Group=gennhan
 WorkingDirectory=/opt/kidsafe-tv/apps/media-server
 EnvironmentFile=/opt/kidsafe-tv/apps/media-server/.env
 ExecStart=/usr/bin/node /opt/kidsafe-tv/apps/media-server/dist/index.js
