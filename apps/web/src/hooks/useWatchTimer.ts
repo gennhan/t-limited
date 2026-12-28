@@ -13,10 +13,42 @@ import type {
 } from '../types/tv';
 
 const STORAGE_KEY_PREFIX = 'kidsafe_tv_daily_usage_v1';
+const REMOTE_LOCK_KEY_PREFIX = 'kidsafe_tv_remote_lock_v1';
 const RPC_HEARTBEAT_SECONDS = 30;
 
 function getStorageKey(householdId: string | null): string {
   return householdId ? `${STORAGE_KEY_PREFIX}_${householdId}` : STORAGE_KEY_PREFIX;
+}
+
+function getRemoteLockKey(householdId: string | null): string {
+  return householdId
+    ? `${REMOTE_LOCK_KEY_PREFIX}_${householdId}`
+    : REMOTE_LOCK_KEY_PREFIX;
+}
+
+function readStoredRemoteLock(householdId: string | null): boolean {
+  const today = getVietnamDateKey();
+  try {
+    return window.localStorage.getItem(getRemoteLockKey(householdId)) === today;
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredRemoteLock(
+  householdId: string | null,
+  locked: boolean,
+): void {
+  try {
+    const key = getRemoteLockKey(householdId);
+    if (locked) {
+      window.localStorage.setItem(key, getVietnamDateKey());
+    } else {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn localStorage
+  }
 }
 
 function readStoredUsage(householdId: string | null): DailyUsageStorage {
@@ -90,22 +122,30 @@ export function useWatchTimer({
 
   const [softWarnOpen, setSoftWarnOpen] = useState(false);
   const [softWarnReason, setSoftWarnReason] = useState<SoftWarnReason>('interval');
-  const [hardLockOpen, setHardLockOpen] = useState<boolean>(false);
-  const [hardLockReason, setHardLockReason] = useState<HardLockReason>('limit');
+  const [hardLockOpen, setHardLockOpen] = useState<boolean>(() =>
+    readStoredRemoteLock(householdId),
+  );
+  const [hardLockReason, setHardLockReason] = useState<HardLockReason>(() =>
+    readStoredRemoteLock(householdId) ? 'remote' : 'limit',
+  );
   const hardLockReasonRef = useRef<HardLockReason>(hardLockReason);
   hardLockReasonRef.current = hardLockReason;
 
   const lastFinal5WarnLimitRef = useRef<number>(-1);
 
-  // Tải lại cache local khi đổi householdId
+  // Tải lại cache local khi đổi householdId (kèm khôi phục Khóa đỏ từ xa nếu bé cố F5 / rút điện)
   useEffect(() => {
     const stored = readStoredUsage(householdId);
+    const hasRemoteLock = readStoredRemoteLock(householdId);
     usageRef.current = stored;
     setUsage(stored);
     pendingDeltaRef.current = 0;
 
     const limitSec = (dailyLimitRef.current + stored.bonusMinutes) * 60;
-    if (stored.watchedSeconds >= limitSec && limitSec > 0) {
+    if (hasRemoteLock) {
+      setHardLockReason('remote');
+      setHardLockOpen(true);
+    } else if (stored.watchedSeconds >= limitSec && limitSec > 0) {
       setHardLockReason('limit');
       setHardLockOpen(true);
     } else {
@@ -201,13 +241,14 @@ export function useWatchTimer({
       usageRef.current = fresh;
       pendingDeltaRef.current = 0;
       setUsage(fresh);
+      writeStoredRemoteLock(householdId, false);
       setHardLockOpen(false);
       setSoftWarnOpen(false);
       lastFinal5WarnLimitRef.current = -1;
     }, 30_000);
 
     return () => window.clearInterval(checkDateTimer);
-  }, []);
+  }, [householdId]);
 
   // Đếm từng giây khi video đang phát; cứ mỗi 30 giây gọi RPC increment_watch_time lên Supabase
   useEffect(() => {
@@ -308,16 +349,23 @@ export function useWatchTimer({
     setSoftWarnOpen(false);
   }, []);
 
-  const triggerHardLock = useCallback((reason: HardLockReason = 'dev') => {
-    setSoftWarnOpen(false);
-    setHardLockReason(reason);
-    setHardLockOpen(true);
-  }, []);
+  const triggerHardLock = useCallback(
+    (reason: HardLockReason = 'dev') => {
+      setSoftWarnOpen(false);
+      setHardLockReason(reason);
+      setHardLockOpen(true);
+      if (reason === 'remote') {
+        writeStoredRemoteLock(householdId, true);
+      }
+    },
+    [householdId],
+  );
 
   const unlockHardLock = useCallback(() => {
+    writeStoredRemoteLock(householdId, false);
     setHardLockOpen(false);
     setSoftWarnOpen(false);
-  }, []);
+  }, [householdId]);
 
   const grantBonusMinutes = useCallback(
     async (minutes: number, syncServer = true) => {
@@ -334,6 +382,7 @@ export function useWatchTimer({
       };
       usageRef.current = optimistic;
       setUsage(optimistic);
+      writeStoredRemoteLock(householdId, false);
       setHardLockOpen(false);
       setSoftWarnOpen(false);
 
@@ -373,6 +422,7 @@ export function useWatchTimer({
     pendingDeltaRef.current = 0;
     setUsage(fresh);
     lastFinal5WarnLimitRef.current = -1;
+    writeStoredRemoteLock(householdId, false);
     setHardLockOpen(false);
     setSoftWarnOpen(false);
 

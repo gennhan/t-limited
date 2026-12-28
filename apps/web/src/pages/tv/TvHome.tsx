@@ -54,6 +54,7 @@ interface TvHomeProps {
   onRefreshFeed: () => void;
   onTriggerSoftWarn: () => void;
   onTriggerHardLock: () => void;
+  showDevControls?: boolean;
   onOpenParentPin: () => void;
   onRequestExit: () => void;
 }
@@ -111,6 +112,7 @@ export function TvHome({
   onRefreshFeed,
   onTriggerSoftWarn,
   onTriggerHardLock,
+  showDevControls = false,
   onOpenParentPin,
   onRequestExit,
 }: TvHomeProps) {
@@ -312,27 +314,31 @@ export function TvHome({
               <span>Làm mới</span>
             </button>
 
-            <button
-              type="button"
-              {...getItemProps('header-test-soft', onTriggerSoftWarn, 'header')}
-              className={`flex items-center gap-1.5 rounded-2xl bg-sky-700/90 border border-sky-400/40 px-4 py-3 text-base font-bold text-white cursor-pointer ${tvFocusClass(
-                isFocused('header-test-soft'),
-              )}`}
-            >
-              <BellRing className="h-5 w-5 text-yellow-300" />
-              <span>F2</span>
-            </button>
+            {showDevControls && (
+              <>
+                <button
+                  type="button"
+                  {...getItemProps('header-test-soft', onTriggerSoftWarn, 'header')}
+                  className={`flex items-center gap-1.5 rounded-2xl bg-sky-700/90 border border-sky-400/40 px-4 py-3 text-base font-bold text-white cursor-pointer ${tvFocusClass(
+                    isFocused('header-test-soft'),
+                  )}`}
+                >
+                  <BellRing className="h-5 w-5 text-yellow-300" />
+                  <span>F2</span>
+                </button>
 
-            <button
-              type="button"
-              {...getItemProps('header-test-hard', onTriggerHardLock, 'header')}
-              className={`flex items-center gap-1.5 rounded-2xl bg-red-800/90 border border-red-400/40 px-4 py-3 text-base font-bold text-white cursor-pointer ${tvFocusClass(
-                isFocused('header-test-hard'),
-              )}`}
-            >
-              <ShieldAlert className="h-5 w-5 text-yellow-300" />
-              <span>F3</span>
-            </button>
+                <button
+                  type="button"
+                  {...getItemProps('header-test-hard', onTriggerHardLock, 'header')}
+                  className={`flex items-center gap-1.5 rounded-2xl bg-red-800/90 border border-red-400/40 px-4 py-3 text-base font-bold text-white cursor-pointer ${tvFocusClass(
+                    isFocused('header-test-hard'),
+                  )}`}
+                >
+                  <ShieldAlert className="h-5 w-5 text-yellow-300" />
+                  <span>F3</span>
+                </button>
+              </>
+            )}
 
             <button
               type="button"

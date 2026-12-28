@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.UserManager
 
 /**
  * Device Admin / Device Owner receiver cho KidSafe TV Kiosk.
@@ -63,6 +64,21 @@ class KioskDeviceAdminReceiver : DeviceAdminReceiver() {
                 dpm.addPersistentPreferredActivity(admin, homeFilter, launcherActivity)
             } catch (_: Throwable) {
                 // Fallback dùng `cmd package set-home-activity` qua ADB
+            }
+
+            // Áp dụng các hạn chế hệ thống chuẩn Android Kiosk khi đã cấp Device Owner
+            val restrictions = arrayOf(
+                UserManager.DISALLOW_SAFE_BOOT,
+                UserManager.DISALLOW_ADD_USER,
+                UserManager.DISALLOW_UNINSTALL_APPS,
+                UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+            )
+            for (restriction in restrictions) {
+                try {
+                    dpm.addUserRestriction(admin, restriction)
+                } catch (_: Throwable) {
+                    // Một số bản ROM TV không hỗ trợ từng cờ riêng lẻ
+                }
             }
         }
     }

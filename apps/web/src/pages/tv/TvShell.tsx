@@ -690,7 +690,50 @@ export function TvShell() {
     },
   });
 
-  // Phím tắt dev toàn cục: F2 (màn hình xanh) & F3 (màn hình đỏ)
+  // Chỉ hiện nút kiểm thử F2/F3 khi chạy DEV cục bộ hoặc mở rõ ?dev=1 trên URL
+  const showDevControls = useMemo(() => {
+    if (import.meta.env.DEV) return true;
+    try {
+      return new URLSearchParams(window.location.search).get('dev') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // Bẫy chống thoát khỏi /tv bằng nút Back trình duyệt (window.history.back() / Alt+Left)
+  // & chặn chuột phải / nhấn giữ mở menu ngữ cảnh (ContextMenu -> Back / View Source / Web Search)
+  useEffect(() => {
+    try {
+      window.history.pushState({ kidsafeTvGuard: true }, '', window.location.href);
+    } catch {
+      // Bỏ qua nếu môi trường giới hạn History API
+    }
+
+    const handlePopState = () => {
+      try {
+        window.history.pushState({ kidsafeTvGuard: true }, '', window.location.href);
+      } catch {
+        // Bỏ qua
+      }
+      if (!timerHardLockOpen && !powerOffOpen && !pinModalOpen) {
+        setExitConfirmOpen(true);
+      }
+    };
+
+    const handleContextMenu = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('contextmenu', handleContextMenu, true);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('contextmenu', handleContextMenu, true);
+    };
+  }, [timerHardLockOpen, powerOffOpen, pinModalOpen]);
+
+  // Phím tắt dev toàn cục: F2 (màn hình xanh) & F3 (màn hình đỏ) — tuyệt đối không đè lên Khóa đỏ đang bật
   useEffect(() => {
     if (!demoMode && !householdId) return;
 
@@ -714,6 +757,9 @@ export function TvShell() {
       if (action === 'DEV_HARD_LOCK') {
         event.preventDefault();
         event.stopPropagation();
+        if (timerHardLockOpen || powerOffOpen) {
+          return;
+        }
         setPinModalOpen(false);
         setParentActionsOpen(false);
         setExitConfirmOpen(false);
@@ -1024,6 +1070,7 @@ export function TvShell() {
           }}
           onTriggerSoftWarn={timer.triggerSoftWarn}
           onTriggerHardLock={() => timer.triggerHardLock('dev')}
+          showDevControls={showDevControls}
           onOpenParentPin={handleOpenParentPin}
           onRequestExit={() => setExitConfirmOpen(true)}
         />
@@ -1075,6 +1122,7 @@ export function TvShell() {
           }}
           onTriggerSoftWarn={timer.triggerSoftWarn}
           onTriggerHardLock={() => timer.triggerHardLock('dev')}
+          showDevControls={showDevControls}
           onOpenParentPin={handleOpenParentPin}
           onRequestExit={() => setExitConfirmOpen(true)}
         />
@@ -1329,6 +1377,7 @@ export function TvShell() {
         open={pinModalOpen}
         expectedPin={household.pin_code}
         initialDigit={pinInitialDigit}
+        idleTimeoutSeconds={timer.hardLockOpen || powerOffOpen ? 25 : undefined}
         title={
           pinPurpose === 'unlock'
             ? 'Nhập mã PIN Phụ huynh'

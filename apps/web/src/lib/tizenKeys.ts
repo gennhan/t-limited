@@ -245,12 +245,14 @@ export function normalizeTvKey(event: KeyboardEvent): NormalizedTvKey {
   const key = event.key;
   const keyCode = event.keyCode || event.which || 0;
 
-  // 1. Nút Back (Samsung Tizen Return 10009 + Android TV Back keyCode 4/GoBack + Escape/Backspace cho PC)
+  // 1. Nút Back / Exit (Samsung Tizen Return 10009, Exit 10182 + Android TV Back keyCode 4/GoBack + Escape/Backspace cho PC)
   if (
     keyCode === TIZEN_KEY_CODES.RETURN ||
+    keyCode === TIZEN_KEY_CODES.EXIT ||
     keyCode === 4 ||
     key === 'XF86Back' ||
     key === 'Return' ||
+    key === 'Exit' ||
     key === 'GoBack' ||
     key === 'BrowserBack' ||
     key === 'Escape' ||

@@ -57,8 +57,10 @@ describe('normalizeTvKey (Tizen + Android TV + PC)', () => {
   const mkEvent = (key: string, keyCode = 0) =>
     ({ key, keyCode, which: keyCode }) as KeyboardEvent;
 
-  it('chuẩn hóa phím Back trên Samsung Tizen (10009), Android TV (4 / GoBack) và PC (Escape)', () => {
+  it('chuẩn hóa phím Back/Exit trên Samsung Tizen (10009, 10182), Android TV (4 / GoBack) và PC (Escape)', () => {
     expect(normalizeTvKey(mkEvent('Unidentified', 10009)).action).toBe('BACK');
+    expect(normalizeTvKey(mkEvent('Unidentified', 10182)).action).toBe('BACK');
+    expect(normalizeTvKey(mkEvent('Exit', 0)).action).toBe('BACK');
     expect(normalizeTvKey(mkEvent('Unidentified', 4)).action).toBe('BACK');
     expect(normalizeTvKey(mkEvent('GoBack', 0)).action).toBe('BACK');
     expect(normalizeTvKey(mkEvent('Escape', 27)).action).toBe('BACK');

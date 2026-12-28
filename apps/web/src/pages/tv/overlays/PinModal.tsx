@@ -7,6 +7,8 @@ interface PinModalProps {
   open: boolean;
   expectedPin: string;
   initialDigit?: string;
+  /** Tự động đóng PinModal sau N giây không bấm phím (chống treo bộ đếm tắt TV 60s) */
+  idleTimeoutSeconds?: number;
   title?: string;
   subtitle?: string;
   onSuccess: () => void;
@@ -14,6 +16,48 @@ interface PinModalProps {
 }
 
 const PIN_LENGTH = 4;
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 30_000;
+const LOCKOUT_STORAGE_KEY = 'kidsafe_tv_pin_lockout_v1';
+
+interface PinLockoutState {
+  fails: number;
+  lockUntilMs: number;
+}
+
+function readPinLockout(): PinLockoutState {
+  try {
+    const raw = window.sessionStorage.getItem(LOCKOUT_STORAGE_KEY);
+    if (!raw) return { fails: 0, lockUntilMs: 0 };
+    const parsed = JSON.parse(raw) as Partial<PinLockoutState>;
+    const now = Date.now();
+    const lockUntilMs =
+      typeof parsed.lockUntilMs === 'number' && parsed.lockUntilMs > now
+        ? parsed.lockUntilMs
+        : 0;
+    const fails =
+      lockUntilMs > 0
+        ? MAX_FAILED_ATTEMPTS
+        : typeof parsed.fails === 'number' && parsed.fails > 0
+          ? Math.min(MAX_FAILED_ATTEMPTS, Math.floor(parsed.fails))
+          : 0;
+    return { fails, lockUntilMs };
+  } catch {
+    return { fails: 0, lockUntilMs: 0 };
+  }
+}
+
+function writePinLockout(state: PinLockoutState): void {
+  try {
+    if (state.fails <= 0 && state.lockUntilMs <= Date.now()) {
+      window.sessionStorage.removeItem(LOCKOUT_STORAGE_KEY);
+    } else {
+      window.sessionStorage.setItem(LOCKOUT_STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn sessionStorage
+  }
+}
 
 // Bàn phím số ảo 3×4 tối ưu 100% cho Samsung SolarCell Remote (1-9, Xóa, 0, OK)
 const KEYPAD_ROWS: ReadonlyArray<
@@ -45,6 +89,7 @@ export function PinModal({
   open,
   expectedPin,
   initialDigit,
+  idleTimeoutSeconds,
   title = 'Nhập mã PIN Phụ huynh',
   subtitle = 'Nhập 4 chữ số để mở khóa và gia hạn thêm +15 phút xem TV',
   onSuccess,
@@ -54,6 +99,11 @@ export function PinModal({
   const [pin, setPin] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
+  const [lockUntilMs, setLockUntilMs] = useState<number>(() =>
+    readPinLockout().lockUntilMs,
+  );
+  const [lockSecondsLeft, setLockSecondsLeft] = useState<number>(0);
+  const [idleSecondsLeft, setIdleSecondsLeft] = useState<number | null>(null);
 
   const verifyTimeoutRef = useRef<number | null>(null);
   const clearTimeoutRef = useRef<number | null>(null);
@@ -64,25 +114,94 @@ export function PinModal({
   // Chống rò sự kiện Enter từ màn hình HardLockOverlay/PowerOffOverlay sang nút pin-key-1
   const openedAtRef = useRef(0);
 
+  const isRateLocked = lockSecondsLeft > 0;
+
+  const resetIdleCountdown = useCallback(() => {
+    if (idleTimeoutSeconds && idleTimeoutSeconds > 0) {
+      setIdleSecondsLeft(idleTimeoutSeconds);
+    }
+  }, [idleTimeoutSeconds]);
+
   useEffect(() => {
     if (!open) {
       setPin('');
       pinRef.current = '';
       setErrorMsg(null);
       setShaking(false);
+      setIdleSecondsLeft(null);
       verifiedLockRef.current = false;
       if (verifyTimeoutRef.current) window.clearTimeout(verifyTimeoutRef.current);
       if (clearTimeoutRef.current) window.clearTimeout(clearTimeoutRef.current);
       return;
     }
-    const init = initialDigit && /^[0-9]$/.test(initialDigit) ? initialDigit : '';
+
+    const storedLock = readPinLockout();
+    const remainSec =
+      storedLock.lockUntilMs > Date.now()
+        ? Math.ceil((storedLock.lockUntilMs - Date.now()) / 1000)
+        : 0;
+    setLockUntilMs(storedLock.lockUntilMs);
+    setLockSecondsLeft(remainSec);
+
+    const init =
+      remainSec === 0 && initialDigit && /^[0-9]$/.test(initialDigit)
+        ? initialDigit
+        : '';
     setPin(init);
     pinRef.current = init;
     setErrorMsg(null);
     setShaking(false);
     verifiedLockRef.current = false;
     openedAtRef.current = Date.now();
-  }, [open, initialDigit]);
+    if (idleTimeoutSeconds && idleTimeoutSeconds > 0) {
+      setIdleSecondsLeft(idleTimeoutSeconds);
+    } else {
+      setIdleSecondsLeft(null);
+    }
+  }, [open, initialDigit, idleTimeoutSeconds]);
+
+  // Đếm ngược khóa tạm thời 30s khi nhập sai quá 5 lần (chống Brute-Force)
+  useEffect(() => {
+    if (!open || lockUntilMs <= Date.now()) {
+      setLockSecondsLeft(0);
+      return;
+    }
+
+    const tick = () => {
+      const rem = Math.ceil((lockUntilMs - Date.now()) / 1000);
+      if (rem <= 0) {
+        setLockSecondsLeft(0);
+        setLockUntilMs(0);
+        writePinLockout({ fails: 0, lockUntilMs: 0 });
+      } else {
+        setLockSecondsLeft(rem);
+      }
+    };
+
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [open, lockUntilMs]);
+
+  // Tự động đóng PinModal nếu bỏ mặc không thao tác (chống đóng băng bộ đếm 60s tắt TV)
+  useEffect(() => {
+    if (!open || !idleTimeoutSeconds || idleTimeoutSeconds <= 0) return;
+
+    const id = window.setInterval(() => {
+      setIdleSecondsLeft((prev) => {
+        if (prev === null) return null;
+        return prev > 0 ? prev - 1 : 0;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(id);
+  }, [open, idleTimeoutSeconds]);
+
+  useEffect(() => {
+    if (open && idleSecondsLeft === 0) {
+      onClose();
+    }
+  }, [open, idleSecondsLeft, onClose]);
 
   useEffect(() => {
     return () => {
@@ -93,7 +212,7 @@ export function PinModal({
 
   const verifyPinCode = useCallback(
     (candidate: string) => {
-      if (verifiedLockRef.current) return;
+      if (verifiedLockRef.current || isRateLocked) return;
 
       if (candidate.length < PIN_LENGTH) {
         setErrorMsg(`Vui lòng nhập đủ ${PIN_LENGTH} chữ số mã PIN.`);
@@ -110,12 +229,31 @@ export function PinModal({
 
       verifyTimeoutRef.current = window.setTimeout(() => {
         if (candidate === expectedPin) {
+          writePinLockout({ fails: 0, lockUntilMs: 0 });
+          setLockUntilMs(0);
+          setLockSecondsLeft(0);
           setPin('');
           pinRef.current = '';
           setErrorMsg(null);
           onSuccess();
         } else {
-          setErrorMsg('Mã PIN không đúng! Vui lòng nhập lại.');
+          const prevLock = readPinLockout();
+          const nextFails = prevLock.fails + 1;
+          if (nextFails >= MAX_FAILED_ATTEMPTS) {
+            const until = Date.now() + LOCKOUT_DURATION_MS;
+            writePinLockout({ fails: nextFails, lockUntilMs: until });
+            setLockUntilMs(until);
+            setLockSecondsLeft(Math.ceil(LOCKOUT_DURATION_MS / 1000));
+            setErrorMsg(
+              `Nhập sai quá ${MAX_FAILED_ATTEMPTS} lần! Tạm khóa nhập PIN trong 30 giây.`,
+            );
+          } else {
+            writePinLockout({ fails: nextFails, lockUntilMs: 0 });
+            const left = MAX_FAILED_ATTEMPTS - nextFails;
+            setErrorMsg(
+              `Mã PIN không đúng! Còn ${left} lần thử trước khi tạm khóa 30 giây.`,
+            );
+          }
           setShaking(true);
           if (clearTimeoutRef.current) {
             window.clearTimeout(clearTimeoutRef.current);
@@ -129,12 +267,13 @@ export function PinModal({
         }
       }, 100);
     },
-    [expectedPin, onSuccess],
+    [expectedPin, onSuccess, isRateLocked],
   );
 
   const appendDigit = useCallback(
     (digit: string) => {
-      if (verifiedLockRef.current) return;
+      if (verifiedLockRef.current || isRateLocked) return;
+      resetIdleCountdown();
       const cur = pinRef.current;
       if (cur.length >= PIN_LENGTH) return;
       const next = cur + digit;
@@ -145,16 +284,17 @@ export function PinModal({
         verifyPinCode(next);
       }
     },
-    [verifyPinCode],
+    [verifyPinCode, isRateLocked, resetIdleCountdown],
   );
 
   const deleteLastDigit = useCallback(() => {
-    if (verifiedLockRef.current) return;
+    if (verifiedLockRef.current || isRateLocked) return;
+    resetIdleCountdown();
     const next = pinRef.current.slice(0, -1);
     pinRef.current = next;
     setErrorMsg(null);
     setPin(next);
-  }, []);
+  }, [isRateLocked, resetIdleCountdown]);
 
   // Điều hướng 100% bàn phím số ảo 3×4 bằng D-Pad (Arrow + Enter)
   const { isFocused, getItemProps } = useSpatialNav({
@@ -170,6 +310,7 @@ export function PinModal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const normalized = normalizeTvKey(event);
+      resetIdleCountdown();
 
       if (normalized.action === 'DIGIT' && normalized.digit) {
         event.preventDefault();
@@ -181,7 +322,7 @@ export function PinModal({
       if (normalized.action === 'BACK') {
         event.preventDefault();
         event.stopPropagation();
-        if (event.key === 'Backspace' && pinRef.current.length > 0) {
+        if (event.key === 'Backspace' && pinRef.current.length > 0 && !isRateLocked) {
           deleteLastDigit();
         } else {
           onClose();
@@ -191,7 +332,7 @@ export function PinModal({
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [open, appendDigit, deleteLastDigit, onClose]);
+  }, [open, appendDigit, deleteLastDigit, onClose, isRateLocked, resetIdleCountdown]);
 
   if (!open) return null;
 
@@ -241,9 +382,14 @@ export function PinModal({
           })}
         </div>
 
-        {/* Thông báo lỗi hoặc hướng dẫn SolarCell Remote */}
-        <div className="min-h-[2rem] text-center">
-          {errorMsg ? (
+        {/* Thông báo lỗi / khóa Brute-Force / hướng dẫn SolarCell Remote */}
+        <div className="min-h-[2.5rem] text-center space-y-1">
+          {isRateLocked ? (
+            <div className="rounded-xl bg-red-950/90 border border-red-400/60 px-4 py-2 text-lg font-extrabold text-red-200 tabular-nums">
+              Nhập sai quá {MAX_FAILED_ATTEMPTS} lần — Tạm khóa nhập PIN trong{' '}
+              <span className="text-yellow-300">{lockSecondsLeft}s</span>
+            </div>
+          ) : errorMsg ? (
             <div className="text-lg font-bold text-red-400">{errorMsg}</div>
           ) : (
             <div className="inline-flex items-center gap-2 text-base text-slate-300">
@@ -253,6 +399,11 @@ export function PinModal({
                 số (hoặc phím 0–9 trên PC) • Bấm{' '}
                 <strong className="text-slate-100">Back</strong> để đóng
               </span>
+            </div>
+          )}
+          {idleSecondsLeft !== null && (
+            <div className="text-xs font-semibold text-slate-400 tabular-nums">
+              Tự đóng sau {idleSecondsLeft}s nếu không thao tác
             </div>
           )}
         </div>

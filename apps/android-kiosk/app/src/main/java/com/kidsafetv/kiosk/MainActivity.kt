@@ -203,14 +203,35 @@ class MainActivity : Activity() {
     }
 
     private fun isBlockedEscapeKey(keyCode: Int): Boolean {
+        if (keyCode in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16) {
+            return true
+        }
         return when (keyCode) {
+            KeyEvent.KEYCODE_HOME,
+            KeyEvent.KEYCODE_MENU,
+            KeyEvent.KEYCODE_WINDOW,
+            KeyEvent.KEYCODE_TV,
             KeyEvent.KEYCODE_SEARCH,
             KeyEvent.KEYCODE_ASSIST,
             KeyEvent.KEYCODE_VOICE_ASSIST,
             KeyEvent.KEYCODE_APP_SWITCH,
             KeyEvent.KEYCODE_GUIDE,
+            KeyEvent.KEYCODE_INFO,
+            KeyEvent.KEYCODE_NOTIFICATION,
+            KeyEvent.KEYCODE_CHANNEL_UP,
+            KeyEvent.KEYCODE_CHANNEL_DOWN,
+            KeyEvent.KEYCODE_LAST_CHANNEL,
             KeyEvent.KEYCODE_TV_INPUT,
+            KeyEvent.KEYCODE_AVR_INPUT,
+            KeyEvent.KEYCODE_STB_INPUT,
+            KeyEvent.KEYCODE_DVR,
             KeyEvent.KEYCODE_TV_DATA_SERVICE,
+            KeyEvent.KEYCODE_TV_CONTENTS_MENU,
+            KeyEvent.KEYCODE_MEDIA_TOP_MENU,
+            KeyEvent.KEYCODE_PROG_RED,
+            KeyEvent.KEYCODE_PROG_GREEN,
+            KeyEvent.KEYCODE_PROG_YELLOW,
+            KeyEvent.KEYCODE_PROG_BLUE,
             KeyEvent.KEYCODE_BOOKMARK,
             KeyEvent.KEYCODE_EXPLORER,
             KeyEvent.KEYCODE_SETTINGS,
@@ -260,6 +281,9 @@ class MainActivity : Activity() {
             setBackgroundColor(darkBg)
             isFocusable = true
             isFocusableInTouchMode = true
+            isLongClickable = false
+            isHapticFeedbackEnabled = false
+            setOnLongClickListener { true }
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -366,6 +390,8 @@ class MainActivity : Activity() {
         settings.setSupportZoom(false)
         settings.builtInZoomControls = false
         settings.displayZoomControls = false
+        settings.setSupportMultipleWindows(true)
+        settings.javaScriptCanOpenWindowsAutomatically = false
         settings.allowFileAccess = false
         settings.allowContentAccess = false
 
@@ -387,13 +413,28 @@ class MainActivity : Activity() {
                 view: WebView?,
                 request: WebResourceRequest?,
             ): Boolean {
-                val targetUri = request?.url ?: return false
-                // Cho phép mọi sub-frame (YouTube IFrame Player, API, stream video) tải bình thường
+                val targetUri = request?.url ?: return true
+                val scheme = targetUri.scheme?.lowercase() ?: return true
+
+                // Chặn mọi scheme ngoài http/https (intent://, vnd.youtube://, market://...) kể cả trong sub-frame
+                if (scheme != "http" && scheme != "https") {
+                    return true
+                }
+
+                // Cho phép sub-frame http/https (YouTube IFrame Player, API, stream video) tải bình thường
                 if (!request.isForMainFrame) {
                     return false
                 }
+
                 val host = targetUri.host?.lowercase() ?: return true
-                // Chỉ cho phép trang chính ở đúng tên miền KidSafe TV -> khóa cứng không thể thoát sang YouTube/Google
+                val path = targetUri.path?.lowercase() ?: "/"
+
+                // Không cho phép mở giao diện quản trị Phụ huynh (/parent) ngay trên TV Box
+                if (path.startsWith("/parent")) {
+                    return true
+                }
+
+                // Chỉ cho phép trang chính ở đúng tên miền KidSafe TV
                 val mainHost = allowedMainHost
                 if (mainHost != null && (host == mainHost || host.endsWith(".$mainHost"))) {
                     return false
@@ -432,6 +473,16 @@ class MainActivity : Activity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message?,
+            ): Boolean {
+                // Chặn toàn bộ cửa sổ popup / target="_blank" từ iframe
+                return false
+            }
+
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
                 if (view == null) return
                 if (customView != null) {
