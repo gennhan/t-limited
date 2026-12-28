@@ -304,6 +304,8 @@ export function ChannelsTab({
                   {/* Nút gạt Bật / Tắt */}
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={ch.is_active}
                     disabled={isBusy}
                     onClick={() => void handleToggle(ch)}
                     aria-label={ch.is_active ? 'Tắt kênh' : 'Bật kênh'}

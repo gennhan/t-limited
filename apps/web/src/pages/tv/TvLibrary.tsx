@@ -80,6 +80,12 @@ function SafeMediaThumb({
   className: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(false);
+  }, [src]);
 
   if (!src || failed) {
     return (
@@ -93,13 +99,24 @@ function SafeMediaThumb({
   }
 
   return (
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className={className}
-    />
+    <>
+      {!loaded && (
+        <div
+          aria-hidden="true"
+          className={`${className} flex items-center justify-center bg-slate-900 animate-pulse`}
+        >
+          <Film className="h-9 w-9 text-slate-600" />
+        </div>
+      )}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+        className={className}
+      />
+    </>
   );
 }
 
