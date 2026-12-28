@@ -501,11 +501,11 @@ export function SettingsTab({
       <form
         noValidate
         onSubmit={handleSaveMediaConfig}
-        className="rounded-3xl bg-white border-2 border-emerald-200 p-5 shadow-sm space-y-4"
+        className="rounded-3xl bg-white border-2 border-[#bfdbfe] p-5 shadow-[0_6px_18px_rgba(37,99,235,0.06)] space-y-4"
       >
         <div className="flex items-center gap-2">
-          <HardDrive className="h-5 w-5 text-emerald-600" />
-          <h2 className="text-base font-extrabold text-slate-900">
+          <HardDrive className="h-5 w-5 text-[#2563eb]" />
+          <h2 className="font-display text-lg font-extrabold text-[#161b3d]">
             Thư viện Video nội bộ &amp; Điều khiển LAN
           </h2>
         </div>
@@ -647,7 +647,7 @@ export function SettingsTab({
         <button
           type="submit"
           disabled={savingLibrary}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#ff4d8d] hover:opacity-95 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
         >
           {savingLibrary ? (
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -661,12 +661,12 @@ export function SettingsTab({
       {/* PHẦN 0.5: KHUNG GIỜ CẤM XEM TỰ ĐỘNG (GIỜ NGỦ / GIỜ HỌC) */}
       <form
         onSubmit={handleSaveQuietHours}
-        className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-4"
+        className="rounded-3xl bg-white border border-[#e3e8ff] p-5 shadow-[0_6px_18px_rgba(37,99,235,0.06)] space-y-4"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Moon className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-base font-extrabold text-slate-900">
+            <Moon className="h-5 w-5 text-[#ff4d8d]" />
+            <h2 className="font-display text-lg font-extrabold text-[#161b3d]">
               Khung giờ cấm xem tự động
             </h2>
           </div>
@@ -753,7 +753,7 @@ export function SettingsTab({
         <button
           type="submit"
           disabled={savingQuiet}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#ff4d8d] hover:opacity-95 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
         >
           {savingQuiet ? (
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -768,11 +768,11 @@ export function SettingsTab({
       <form
         noValidate
         onSubmit={handleSaveGeneral}
-        className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-5"
+        className="rounded-3xl bg-white border border-[#e3e8ff] p-5 shadow-[0_6px_18px_rgba(37,99,235,0.06)] space-y-5"
       >
         <div className="flex items-center gap-2">
-          <Clock className="h-5 w-5 text-indigo-600" />
-          <h2 className="text-base font-extrabold text-slate-900">
+          <Clock className="h-5 w-5 text-[#2563eb]" />
+          <h2 className="font-display text-lg font-extrabold text-[#161b3d]">
             Hạn mức thời gian &amp; Bảo mật
           </h2>
         </div>
@@ -931,7 +931,7 @@ export function SettingsTab({
         <button
           type="submit"
           disabled={savingGeneral}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#ff4d8d] hover:opacity-95 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
         >
           {savingGeneral ? (
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -945,11 +945,11 @@ export function SettingsTab({
       {/* PHẦN 2: TRÌNH CHỈNH SỬA THỜI KHÓA BIỂU (THỨ 2 – THỨ 7) */}
       <form
         onSubmit={handleSaveTimetable}
-        className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-5"
+        className="rounded-3xl bg-white border border-[#e3e8ff] p-5 shadow-[0_6px_18px_rgba(37,99,235,0.06)] space-y-5"
       >
         <div className="flex items-center gap-2">
-          <BookOpen className="h-5 w-5 text-indigo-600" />
-          <h2 className="text-base font-extrabold text-slate-900">
+          <BookOpen className="h-5 w-5 text-[#ff4d8d]" />
+          <h2 className="font-display text-lg font-extrabold text-[#161b3d]">
             Thời khóa biểu &amp; Thông tin trường lớp
           </h2>
         </div>
@@ -1008,8 +1008,8 @@ export function SettingsTab({
                   onClick={() => setActiveDay(day.dayOfWeek)}
                   className={`flex flex-col items-center rounded-2xl py-2.5 border text-xs font-extrabold transition ${
                     selected
-                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                      ? 'bg-gradient-to-br from-[#2563eb] to-[#ff4d8d] border-transparent text-white shadow-sm'
+                      : 'bg-[#f6f8ff] border-[#dbe4ff] text-slate-700'
                   }`}
                 >
                   <span>{day.shortLabel}</span>
@@ -1153,7 +1153,7 @@ export function SettingsTab({
         <button
           type="submit"
           disabled={savingTimetable}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#ff4d8d] hover:opacity-95 disabled:opacity-50 py-3.5 px-5 text-sm font-extrabold text-white shadow-sm transition"
         >
           {savingTimetable ? (
             <Loader2 className="h-5 w-5 animate-spin" />

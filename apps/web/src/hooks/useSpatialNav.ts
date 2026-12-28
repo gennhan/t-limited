@@ -329,9 +329,9 @@ export function useSpatialNav({
   };
 }
 
-/** Tiện ích gộp class viền focus TV cực rõ (`ring-4 ring-yellow-400 scale-105`) */
+/** Tiện ích gộp class viền focus TV cực rõ (`ring-4 ring-yellow-400 scale-105`) nổi bật trên nền Cosmic Pop */
 export function tvFocusClass(focused: boolean): string {
   return focused
-    ? 'ring-4 ring-yellow-400 scale-105 z-20 transition-transform duration-150 shadow-xl'
+    ? 'ring-4 ring-yellow-400 scale-105 z-20 transition-transform duration-150 shadow-[0_0_26px_rgba(255,77,141,0.38)]'
     : 'transition-transform duration-150';
 }

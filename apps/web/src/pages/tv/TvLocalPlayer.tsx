@@ -578,9 +578,9 @@ export function TvLocalPlayer({
           className="absolute top-0 right-0 bottom-0 left-0 z-20 flex flex-col justify-between p-6 lg:p-10 pointer-events-none"
         >
           {/* OSD Trên: Tên bộ truyện + Số tập + Thời gian đã xem hôm nay */}
-          <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl bg-slate-950/85 border border-slate-700/80 px-6 py-4 pointer-events-auto">
+          <div className="flex flex-wrap items-start justify-between gap-4 rounded-3xl bg-[#0c0e22]/90 border border-[#93b2ff]/30 px-6 py-4 pointer-events-auto">
             <div className="min-w-0 max-w-3xl space-y-1">
-              <div className="inline-flex items-center gap-2 text-base font-bold text-emerald-300">
+              <div className="inline-flex items-center gap-2 text-base font-bold text-[#ff85b8]">
                 <span>{series.levelName}</span>
                 <span>•</span>
                 <span>{series.name}</span>
@@ -589,13 +589,13 @@ export function TvLocalPlayer({
                   Tập {episodeIndex + 1} / {series.episodes.length}
                 </span>
               </div>
-              <h1 className="text-2xl lg:text-3xl font-extrabold text-white truncate">
+              <h1 className="font-display text-2xl lg:text-3xl font-extrabold text-white truncate">
                 {episode.title}
               </h1>
             </div>
 
-            <div className="rounded-2xl bg-slate-900 border border-slate-700 px-4 py-2 text-right">
-              <div className="text-xs uppercase tracking-wide text-slate-400">
+            <div className="rounded-2xl bg-[#151936] border border-[#ff4d8d]/35 px-4 py-2 text-right">
+              <div className="text-xs uppercase tracking-wide text-[#a6b4d4]">
                 Hôm nay đã xem
               </div>
               <div className="text-xl font-extrabold text-yellow-300 tabular-nums">
@@ -605,11 +605,11 @@ export function TvLocalPlayer({
           </div>
 
           {/* OSD Dưới: Thanh tiến độ + 6 nút điều khiển */}
-          <div className="rounded-3xl bg-slate-950/90 border border-slate-700/80 p-6 space-y-5 pointer-events-auto">
+          <div className="rounded-3xl bg-[#0c0e22]/92 border border-[#93b2ff]/30 p-6 space-y-5 pointer-events-auto">
             <div className="space-y-2">
-              <div className="h-3.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#1e254b]">
                 <div
-                  className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-r from-[#38bdf8] via-[#6366f1] to-[#ff4d8d] transition-all duration-300"
                   style={{ width: `${progressRatio}%` }}
                 />
               </div>
@@ -755,7 +755,7 @@ export function TvLocalPlayer({
       {(endedOverlayOpen || videoError) && (
         <div
           ref={autoNextContainerRef}
-          className="absolute top-0 right-0 bottom-0 left-0 z-30 flex flex-col justify-between bg-[#0b1220] p-8 lg:p-14"
+          className="absolute top-0 right-0 bottom-0 left-0 z-30 flex flex-col justify-between tv-cosmic-bg p-8 lg:p-14"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="inline-flex items-center gap-3 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-5 py-2 text-lg font-bold text-emerald-200">

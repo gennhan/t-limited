@@ -240,44 +240,44 @@ export function TvLibrary({
 
   const progressBarColor =
     progressPercent >= 90
-      ? 'bg-red-500'
+      ? 'bg-gradient-to-r from-rose-500 to-red-500'
       : progressPercent >= 70
-        ? 'bg-amber-400'
-        : 'bg-emerald-400';
+        ? 'bg-gradient-to-r from-amber-400 to-[#ff4d8d]'
+        : 'bg-gradient-to-r from-[#38bdf8] via-[#6366f1] to-[#ff4d8d]';
 
   const hasMediaServerUrl = Boolean((household.media_server_url ?? '').trim());
 
   return (
     <div
       ref={containerRef}
-      className="min-h-screen flex flex-col justify-between bg-[#0b1220] text-white px-6 py-5 lg:px-10 lg:py-7 gap-6"
+      className="min-h-screen flex flex-col justify-between tv-cosmic-bg text-[#f8faff] px-6 py-5 lg:px-10 lg:py-7 gap-6"
     >
       <div className="space-y-6">
-        {/* 1. HEADER */}
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#131d33] border border-[#273859] px-6 py-4">
-          <div className="flex items-center gap-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-md">
+        {/* 1. HEADER COSMIC POP */}
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] bg-[#151936]/95 border border-[#93b2ff]/20 px-6 py-4 shadow-xl">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2f80ff] via-[#8b5cf6] to-[#ff4d8d] shadow-[0_8px_22px_rgba(47,128,255,0.35)]">
                 <BookOpen className="h-8 w-8 text-white" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-2xl font-extrabold tracking-tight text-white">
+                  <span className="font-display text-2xl lg:text-[26px] font-extrabold tracking-tight text-white leading-none">
                     {household.family_name}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#ff4d8d]/20 border border-[#ff4d8d]/45 px-2.5 py-0.5 text-xs font-extrabold text-[#ff99c2]">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     {libraryOnlyMode ? 'CHỈ THƯ VIỆN' : 'LITTLE FOX'}
                   </span>
                 </div>
-                <div className="text-sm lg:text-base text-slate-300 font-medium">
+                <div className="text-sm lg:text-base text-[#a6b4d4] font-semibold mt-0.5">
                   {formatVietnameseDate(now)}
                 </div>
               </div>
             </div>
 
-            <div className="hidden sm:flex items-center gap-2 rounded-2xl bg-[#0b1220] border border-[#273859] px-4 py-2">
-              <Clock className="h-6 w-6 text-emerald-400" />
+            <div className="hidden sm:flex items-center gap-2 rounded-2xl bg-[#0c0e22] border border-sky-400/30 px-4 py-2">
+              <Clock className="h-6 w-6 text-[#38bdf8]" />
               <span className="text-3xl font-extrabold tabular-nums tracking-tight text-white">
                 {formatClockTime(now)}
               </span>
@@ -285,26 +285,26 @@ export function TvLibrary({
           </div>
 
           {/* Tiến độ xem hôm nay */}
-          <div className="flex-1 min-w-[230px] max-w-md rounded-2xl bg-[#0b1220] border border-[#273859] px-4 py-2.5 space-y-1.5">
-            <div className="flex items-center justify-between text-sm lg:text-base font-semibold">
-              <span className="text-slate-300">Đã xem hôm nay</span>
+          <div className="flex-1 min-w-[230px] max-w-sm rounded-2xl bg-[#0c0e22] border border-[#ff4d8d]/30 px-4 py-2.5 space-y-2">
+            <div className="flex items-center justify-between text-sm lg:text-base font-bold">
+              <span className="text-[#cbd5f5]">Năng lượng xem hôm nay</span>
               <span className="tabular-nums text-white">
-                <span className="text-yellow-300 font-extrabold">
+                <span className="text-[#ff85b8] font-extrabold">
                   {formatWatchedSummary(watchedSeconds)}
                 </span>{' '}
-                / {totalLimitMinutes} phút
+                / {totalLimitMinutes}p
                 {bonusMinutes > 0 && (
-                  <span className="ml-1.5 text-xs text-emerald-400 font-bold">
+                  <span className="ml-1.5 text-xs text-sky-300 font-extrabold">
                     (+{bonusMinutes}p)
                   </span>
                 )}
               </span>
             </div>
-            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="h-3 w-full overflow-hidden rounded-full bg-[#1e254b]">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${progressBarColor}`}
                 style={{
-                  width: `${Math.max(progressPercent, watchedSeconds > 0 ? 3 : 0)}%`,
+                  width: `${Math.max(progressPercent, watchedSeconds > 0 ? 4 : 0)}%`,
                 }}
               />
             </div>
@@ -312,22 +312,31 @@ export function TvLibrary({
 
           {/* Các nút thao tác nhanh trên Header */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Chỉ hiện nút chuyển YouTube khi library_only_mode === false */}
+            {/* Chỉ hiện Segmented Switch YouTube | Little Fox khi library_only_mode === false */}
             {!libraryOnlyMode && (
-              <button
-                type="button"
-                {...getItemProps(
-                  'lib-header-youtube',
-                  onSwitchToYouTube,
-                  'header',
-                )}
-                className={`flex items-center gap-2 rounded-2xl bg-red-600 px-5 py-3 text-lg font-extrabold text-white cursor-pointer ${tvFocusClass(
-                  isFocused('lib-header-youtube'),
-                )}`}
-              >
-                <Youtube className="h-5 w-5" />
-                <span>YouTube</span>
-              </button>
+              <div className="flex items-center gap-1.5 rounded-2xl bg-[#0c0e22] border border-[#93b2ff]/25 p-1.5">
+                <button
+                  type="button"
+                  {...getItemProps(
+                    'lib-header-youtube',
+                    onSwitchToYouTube,
+                    'header',
+                  )}
+                  className={`flex items-center gap-2 rounded-xl bg-[#ff4d8d]/20 border border-[#ff4d8d]/45 px-4 py-2.5 text-base lg:text-lg font-extrabold text-[#ffb3d1] cursor-pointer ${tvFocusClass(
+                    isFocused('lib-header-youtube'),
+                  )}`}
+                >
+                  <Youtube className="h-5 w-5 text-[#ff4d8d]" />
+                  <span>YouTube</span>
+                </button>
+                <span
+                  aria-current="page"
+                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#2f80ff] to-[#38bdf8] px-4 py-2.5 text-base lg:text-lg font-extrabold text-white shadow-[0_6px_16px_rgba(47,128,255,0.35)]"
+                >
+                  <BookOpen className="h-5 w-5" />
+                  <span>Little Fox</span>
+                </span>
+              </div>
             )}
 
             <button
@@ -337,7 +346,7 @@ export function TvLibrary({
                 onOpenTimetable,
                 'header',
               )}
-              className={`flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-lg font-bold text-white cursor-pointer ${tvFocusClass(
+              className={`flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#3b82f6] border border-sky-300/40 px-5 py-3 text-base lg:text-lg font-extrabold text-white cursor-pointer ${tvFocusClass(
                 isFocused('lib-header-timetable'),
               )}`}
             >
@@ -348,12 +357,12 @@ export function TvLibrary({
             <button
               type="button"
               {...getItemProps('lib-header-refresh', onRefreshLibrary, 'header')}
-              className={`flex items-center gap-2 rounded-2xl bg-[#1a2742] border border-[#324770] px-4 py-3 text-base lg:text-lg font-bold text-sky-200 cursor-pointer ${tvFocusClass(
+              className={`flex items-center gap-2 rounded-2xl bg-[#1c2247] border border-[#93b2ff]/25 px-4 py-3 text-base lg:text-lg font-bold text-[#bae6fd] cursor-pointer ${tvFocusClass(
                 isFocused('lib-header-refresh'),
               )}`}
             >
               <RefreshCw
-                className={`h-5 w-5 ${libraryLoading ? 'animate-spin' : ''}`}
+                className={`h-5 w-5 text-[#38bdf8] ${libraryLoading ? 'animate-spin' : ''}`}
               />
               <span>Làm mới</span>
             </button>
@@ -395,7 +404,7 @@ export function TvLibrary({
             <button
               type="button"
               {...getItemProps('lib-header-pin', onOpenParentPin, 'header')}
-              className={`flex items-center gap-2 rounded-2xl bg-[#1a2742] border border-[#324770] px-4 py-3 text-base lg:text-lg font-bold text-slate-100 cursor-pointer ${tvFocusClass(
+              className={`flex items-center gap-2 rounded-2xl bg-[#1c2247] border border-[#93b2ff]/25 px-4 py-3 text-base lg:text-lg font-bold text-white cursor-pointer ${tvFocusClass(
                 isFocused('lib-header-pin'),
               )}`}
             >
@@ -410,12 +419,12 @@ export function TvLibrary({
           <section aria-label="Xem tiếp gần đây" className="space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
-                <History className="h-7 w-7 text-yellow-300" />
-                <h2 className="text-2xl lg:text-3xl font-extrabold text-white">
+                <History className="h-7 w-7 text-[#ff85b8]" />
+                <h2 className="font-display text-2xl lg:text-3xl font-extrabold text-white">
                   Xem tiếp gần đây
                 </h2>
               </div>
-              <span className="text-base font-semibold text-yellow-200/90">
+              <span className="text-base font-semibold text-[#ff99c2]">
                 Nhấn OK để xem tiếp ngay tập đang xem dở
               </span>
             </div>
@@ -441,13 +450,13 @@ export function TvLibrary({
                       () => onPlayEpisode(item.series, item.episode),
                       'recent',
                     )}
-                    className={`flex flex-col overflow-hidden rounded-3xl bg-[#131d33] border-2 text-left cursor-pointer ${
+                    className={`flex flex-col overflow-hidden rounded-3xl bg-[#151936] border-2 text-left cursor-pointer ${
                       focused
-                        ? 'border-yellow-400 bg-[#1a2742]'
-                        : 'border-yellow-400/35'
+                        ? 'border-yellow-400 bg-[#1c2247]'
+                        : 'border-[#ff4d8d]/45'
                     } ${tvFocusClass(focused)}`}
                   >
-                    <div className="relative w-full pb-[56.25%] overflow-hidden bg-slate-900">
+                    <div className="relative w-full pb-[56.25%] overflow-hidden bg-[#0c0e22]">
                       <SafeMediaThumb
                         src={item.episode.thumbUrl || item.series.coverUrl}
                         alt={item.episode.title}
@@ -455,11 +464,11 @@ export function TvLibrary({
                         className="absolute top-0 right-0 bottom-0 left-0 h-full w-full object-cover"
                       />
 
-                      <span className="absolute left-3 top-3 rounded-lg bg-slate-950/85 px-2.5 py-1 text-xs font-extrabold text-emerald-300 border border-emerald-400/35">
+                      <span className="absolute left-3 top-3 rounded-full bg-[#0c0e22]/90 px-3 py-1 text-xs font-extrabold text-[#bae6fd] border border-[#38bdf8]/45">
                         {item.series.levelName} • Tập {item.episodeIndex + 1}
                       </span>
 
-                      <span className="absolute right-3 top-3 rounded-full bg-yellow-400 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow">
+                      <span className="absolute right-3 top-3 rounded-full bg-gradient-to-r from-[#ff4d8d] to-[#facc15] px-3 py-1 text-xs font-extrabold text-[#0c0e22] shadow">
                         {item.isNextEpisode
                           ? 'Tập tiếp theo'
                           : item.currentTime > 5
@@ -468,8 +477,8 @@ export function TvLibrary({
                       </span>
 
                       {focused && (
-                        <div className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center bg-black/30">
-                          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-yellow-400 text-slate-950 shadow-lg">
+                        <div className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center bg-[#0c0e22]/30">
+                          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-yellow-400 to-orange-400 text-[#0c0e22] shadow-lg">
                             <Play className="h-8 w-8 fill-current ml-1" />
                           </div>
                         </div>
@@ -478,7 +487,7 @@ export function TvLibrary({
                       {pct > 0 && (
                         <div className="absolute bottom-0 left-0 right-0 h-2 bg-black/70">
                           <div
-                            className="h-full bg-yellow-400"
+                            className="h-full bg-gradient-to-r from-[#38bdf8] to-[#ff4d8d]"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -486,7 +495,7 @@ export function TvLibrary({
                     </div>
 
                     <div className="p-4 space-y-1">
-                      <div className="text-sm font-bold text-yellow-300 truncate">
+                      <div className="text-sm font-bold text-[#ff85b8] truncate">
                         {item.series.name}
                       </div>
                       <h3 className="text-lg font-extrabold leading-snug text-white line-clamp-1">
@@ -519,16 +528,16 @@ export function TvLibrary({
                       },
                       'levels',
                     )}
-                    className={`rounded-2xl px-7 py-3.5 text-xl lg:text-2xl font-extrabold cursor-pointer border ${
+                    className={`rounded-full px-7 py-3 text-xl lg:text-2xl font-extrabold cursor-pointer border ${
                       active
-                        ? 'bg-emerald-400 text-slate-950 border-emerald-200'
-                        : 'bg-[#131d33] text-slate-200 border-[#273859]'
+                        ? 'bg-gradient-to-r from-[#2f80ff] to-[#ff4d8d] text-white border-white/40 shadow-[0_6px_18px_rgba(47,128,255,0.35)]'
+                        : 'bg-[#151936] text-[#cbd5f5] border-[#93b2ff]/20'
                     } ${tvFocusClass(isFocused(focusId))}`}
                   >
                     <span>{level.name}</span>
                     <span
                       className={`ml-2.5 text-base font-bold ${
-                        active ? 'text-slate-900' : 'text-slate-400'
+                        active ? 'text-white/90' : 'text-[#8c9cc2]'
                       }`}
                     >
                       ({level.seriesCount})
@@ -619,26 +628,26 @@ export function TvLibrary({
           /* TẦNG 3: DANH SÁCH TẬP TRONG BỘ TRUYỆN ĐÃ CHỌN */
           <section aria-label={`Danh sách tập ${activeSeries.name}`} className="space-y-6">
             {/* Hero bộ truyện + nút Xem tiếp & Quay lại */}
-            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 rounded-3xl bg-[#131d33] border-2 border-emerald-500/35 p-6">
+            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 rounded-3xl bg-[#151936] border-2 border-[#ff4d8d]/35 p-6">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 min-w-0">
                 <SafeMediaThumb
                   src={activeSeries.coverUrl}
                   alt={activeSeries.name}
                   fallbackText={activeSeries.name}
-                  className="w-56 h-[126px] shrink-0 rounded-2xl object-cover border border-slate-700"
+                  className="w-56 h-[126px] shrink-0 rounded-2xl object-cover border border-[#93b2ff]/30"
                 />
                 <div className="space-y-2 min-w-0">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 border border-emerald-400/35 px-3.5 py-1 text-sm font-bold text-emerald-300">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-[#2f80ff]/20 border border-[#38bdf8]/40 px-3.5 py-1 text-sm font-extrabold text-[#bae6fd]">
                     <span>{activeSeries.levelName}</span>
                     <span>•</span>
                     <span>{activeSeries.episodeCount} tập</span>
                   </div>
-                  <h2 className="text-3xl lg:text-4xl font-extrabold text-white">
+                  <h2 className="font-display text-3xl lg:text-4xl font-extrabold text-white">
                     {activeSeries.name}
                   </h2>
-                  <div className="text-lg text-slate-300 font-medium">
+                  <div className="text-lg text-[#cbd5f5] font-medium">
                     Đã xem hoàn thành:{' '}
-                    <strong className="text-emerald-300">
+                    <strong className="text-[#ff85b8]">
                       {
                         activeSeries.episodes.filter(
                           (ep) => progressStore.episodes[ep.id]?.completed,
@@ -660,7 +669,7 @@ export function TvLibrary({
                         onPlayEpisode(activeSeries, seriesResumeInfo.episode),
                       'series-actions',
                     )}
-                    className={`flex items-center gap-2.5 rounded-2xl bg-yellow-400 px-7 py-4 text-xl lg:text-2xl font-extrabold text-slate-950 cursor-pointer ${tvFocusClass(
+                    className={`flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#2f80ff] px-7 py-4 text-xl lg:text-2xl font-extrabold text-white shadow-[0_8px_22px_rgba(255,77,141,0.35)] cursor-pointer ${tvFocusClass(
                       isFocused('series-resume-btn'),
                     )}`}
                   >
@@ -678,7 +687,7 @@ export function TvLibrary({
                     handleBackAction,
                     'series-actions',
                   )}
-                  className={`flex items-center gap-2 rounded-2xl bg-[#1a2742] border border-slate-600 px-6 py-4 text-xl font-bold text-white cursor-pointer ${tvFocusClass(
+                  className={`flex items-center gap-2 rounded-2xl bg-[#1c2247] border border-[#93b2ff]/30 px-6 py-4 text-xl font-bold text-white cursor-pointer ${tvFocusClass(
                     isFocused('series-back-btn'),
                   )}`}
                 >
@@ -714,12 +723,12 @@ export function TvLibrary({
                       () => onPlayEpisode(activeSeries, episode),
                       'episodes',
                     )}
-                    className={`flex flex-col overflow-hidden rounded-3xl bg-[#131d33] border-2 text-left cursor-pointer ${
+                    className={`flex flex-col overflow-hidden rounded-3xl bg-[#151936] border-2 text-left cursor-pointer ${
                       focused
-                        ? 'border-yellow-400 bg-[#1a2742]'
+                        ? 'border-yellow-400 bg-[#1c2247]'
                         : isCompleted
-                          ? 'border-emerald-500/50'
-                          : 'border-[#243452]'
+                          ? 'border-[#38bdf8]/60'
+                          : 'border-[#93b2ff]/20'
                     } ${tvFocusClass(focused)}`}
                   >
                     {/* Thumbnail 16:9 dùng pb-[56.25%] chuẩn Chromium 85 */}
@@ -793,25 +802,26 @@ export function TvLibrary({
           /* TẦNG 2: LƯỚI BỘ TRUYỆN (SERIES) CỦA LEVEL ĐANG CHỌN */
           <section aria-label="Danh sách bộ truyện Little Fox" className="space-y-4">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-2xl lg:text-3xl font-extrabold text-white">
+              <h2 className="font-display text-2xl lg:text-3xl font-extrabold text-white">
                 {activeLevel
                   ? `Bộ truyện ${activeLevel.name}`
                   : 'Kho truyện Little Fox'}
               </h2>
-              <span className="rounded-xl bg-[#131d33] border border-[#273859] px-4 py-1.5 text-base font-semibold text-emerald-300">
+              <span className="rounded-full bg-[#2f80ff]/15 border border-[#38bdf8]/35 px-4 py-1.5 text-base font-bold text-[#93c5fd]">
                 {activeLevel?.series.length ?? 0} bộ truyện • Nội bộ siêu mượt
               </span>
             </div>
 
             {!activeLevel || activeLevel.series.length === 0 ? (
-              <div className="rounded-3xl bg-[#131d33] border border-[#273859] p-10 text-center text-xl text-slate-300">
+              <div className="rounded-3xl bg-[#151936] border border-[#93b2ff]/20 p-10 text-center text-xl text-[#cbd5f5]">
                 Chưa có bộ truyện nào trong thư mục cấp độ này.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {activeLevel.series.map((series) => {
+                {activeLevel.series.map((series, idx) => {
                   const focusId = `series-${series.id}`;
                   const focused = isFocused(focusId);
+                  const isPinkAccent = idx % 2 === 1;
                   const watchedCount = series.episodes.filter(
                     (ep) => progressStore.episodes[ep.id]?.completed,
                   ).length;
@@ -831,14 +841,14 @@ export function TvLibrary({
                         },
                         'series',
                       )}
-                      className={`flex flex-col overflow-hidden rounded-3xl bg-[#131d33] border-2 text-left cursor-pointer ${
+                      className={`flex flex-col overflow-hidden rounded-3xl bg-[#151936] border-2 text-left cursor-pointer ${
                         focused
-                          ? 'border-yellow-400 bg-[#1a2742]'
-                          : 'border-[#243452]'
+                          ? 'border-yellow-400 bg-[#1c2247]'
+                          : 'border-[#93b2ff]/20'
                       } ${tvFocusClass(focused)}`}
                     >
                       {/* Ảnh bìa 16:9 dùng pb-[56.25%] chuẩn Chromium 85 */}
-                      <div className="relative w-full pb-[56.25%] overflow-hidden bg-slate-900">
+                      <div className="relative w-full pb-[56.25%] overflow-hidden bg-[#0c0e22]">
                         <SafeMediaThumb
                           src={series.coverUrl}
                           alt={series.name}
@@ -846,35 +856,45 @@ export function TvLibrary({
                           className="absolute top-0 right-0 bottom-0 left-0 h-full w-full object-cover"
                         />
 
-                        <span className="absolute left-3 top-3 rounded-lg bg-slate-950/85 px-2.5 py-1 text-xs font-extrabold text-emerald-300 border border-emerald-400/35">
+                        <span
+                          className={`absolute left-3 top-3 rounded-full bg-[#0c0e22]/90 px-3 py-1 text-xs font-extrabold border ${
+                            isPinkAccent
+                              ? 'text-[#ff99c2] border-[#ff4d8d]/50'
+                              : 'text-[#bae6fd] border-[#38bdf8]/50'
+                          }`}
+                        >
                           {series.levelName}
                         </span>
 
-                        <span className="absolute bottom-3 right-3 rounded-lg bg-black/85 px-3 py-1 text-sm font-extrabold text-white">
+                        <span className="absolute bottom-3 right-3 rounded-lg bg-[#0c0e22]/90 px-3 py-1 text-sm font-extrabold text-white">
                           {series.episodeCount} tập
                         </span>
 
                         {allWatched ? (
-                          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-extrabold text-slate-950">
+                          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-400 px-2.5 py-1 text-xs font-extrabold text-[#0c0e22]">
                             <CheckCircle2 className="h-4 w-4" />
                             <span>Hoàn thành</span>
                           </span>
                         ) : hasResume ? (
-                          <span className="absolute right-3 top-3 rounded-full bg-yellow-400 px-2.5 py-1 text-xs font-extrabold text-slate-950">
+                          <span className="absolute right-3 top-3 rounded-full bg-yellow-400 px-2.5 py-1 text-xs font-extrabold text-[#0c0e22]">
                             Đang xem dở
                           </span>
                         ) : null}
                       </div>
 
                       <div className="p-4 lg:p-5 space-y-2">
-                        <h3 className="text-xl lg:text-2xl font-extrabold leading-snug text-white line-clamp-2">
+                        <h3 className="font-display text-xl lg:text-2xl font-extrabold leading-snug text-white line-clamp-2">
                           {series.name}
                         </h3>
-                        <div className="flex items-center justify-between text-base text-slate-300">
-                          <span className="font-semibold text-emerald-300">
+                        <div className="flex items-center justify-between text-base">
+                          <span
+                            className={`font-bold ${
+                              isPinkAccent ? 'text-[#ff85b8]' : 'text-[#7dd3fc]'
+                            }`}
+                          >
                             Đã xem {watchedCount}/{series.episodeCount} tập
                           </span>
-                          <Tv className="h-5 w-5 text-slate-500" />
+                          <Tv className="h-5 w-5 text-[#6474a8]" />
                         </div>
                       </div>
                     </button>
@@ -887,7 +907,7 @@ export function TvLibrary({
       </div>
 
       {/* Footer hướng dẫn SolarCell Remote */}
-      <footer className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#111a2e] border border-[#22314f] px-5 py-3 text-sm lg:text-base text-slate-300">
+      <footer className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0c0e22]/80 border border-[#93b2ff]/15 px-5 py-3 text-sm lg:text-base text-[#a6b4d4]">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <span>
             <kbd className="rounded bg-slate-800 px-2 py-0.5 font-mono text-yellow-300">

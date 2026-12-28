@@ -29,6 +29,7 @@ import { useTvRealtime } from '../../hooks/useTvRealtime';
 import { useWatchTimer } from '../../hooks/useWatchTimer';
 import { fetchChannelFeedApi, triggerTvPowerOffApi } from '../../lib/api';
 import {
+  getRecentSeriesItems,
   readLibraryProgress,
   type LibraryProgressStore,
 } from '../../lib/libraryProgress';
@@ -974,6 +975,11 @@ export function TvShell() {
     deps: [exitConfirmOpen],
   });
 
+  const recentLibraryItem = useMemo(
+    () => getRecentSeriesItems(libraryLevels, libraryProgress, 1)[0] ?? null,
+    [libraryLevels, libraryProgress],
+  );
+
   // 1. Chưa ghép đôi & chưa chọn Demo -> màn hình TvPairing (Mã 6 số + QR SVG)
   if (!demoMode && !householdId) {
     return (
@@ -987,9 +993,9 @@ export function TvShell() {
   // 2. Đang tải cấu hình gia đình từ Supabase lần đầu
   if (bootLoading) {
     return (
-      <div className="min-h-screen bg-[#0b1220] text-white flex flex-col items-center justify-center gap-5">
-        <Loader2 className="h-16 w-16 animate-spin text-yellow-400" />
-        <div className="text-2xl font-bold text-slate-200">
+      <div className="min-h-screen tv-cosmic-bg text-white flex flex-col items-center justify-center gap-5">
+        <Loader2 className="h-16 w-16 animate-spin text-[#ff4d8d]" />
+        <div className="font-display text-2xl font-extrabold text-slate-100">
           Đang đồng bộ dữ liệu gia đình từ Supabase...
         </div>
       </div>
@@ -1006,7 +1012,7 @@ export function TvShell() {
     exitConfirmOpen;
 
   return (
-    <div className="relative min-h-screen bg-[#0b1220] text-white select-none">
+    <div className="relative min-h-screen bg-[#0c0e22] text-white select-none">
       {/* Banner tin nhắn Realtime từ điện thoại Phụ huynh */}
       <MessageBanner
         message={bannerMessage}
@@ -1023,8 +1029,8 @@ export function TvShell() {
 
       {/* Toast xác nhận cục bộ */}
       {toastMessage && (
-        <div className="fixed left-1/2 bottom-6 z-[70] -translate-x-1/2 flex items-center gap-3 rounded-2xl bg-emerald-600 border-2 border-emerald-300 px-6 py-3.5 text-xl font-extrabold text-white shadow-2xl">
-          <CheckCircle2 className="h-7 w-7 shrink-0" />
+        <div className="fixed left-1/2 bottom-6 z-[70] -translate-x-1/2 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#ff4d8d] border-2 border-white/40 px-6 py-3.5 text-xl font-extrabold text-white shadow-2xl">
+          <CheckCircle2 className="h-7 w-7 shrink-0 text-yellow-300" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -1037,6 +1043,8 @@ export function TvShell() {
           categories={categories}
           channels={channels}
           videos={videos}
+          libraryLevels={libraryLevels}
+          recentLibraryItem={recentLibraryItem}
           selectedCategory={homeCategory}
           selectedChannelId={homeChannelId}
           restoreFocusId={lastHomeFocusId}
@@ -1052,9 +1060,17 @@ export function TvShell() {
           onSelectChannelChange={setHomeChannelId}
           onFocusChange={setLastHomeFocusId}
           onSelectVideo={handleSelectVideo}
-          onOpenLibrary={() => {
+          onOpenLibrary={(levelId?: string) => {
             setLastHomeFocusId('header-library');
+            if (levelId) {
+              setSelectedLevelId(levelId);
+              setSelectedSeriesId(null);
+            }
             setActiveView('library');
+          }}
+          onResumeLibraryItem={(item) => {
+            setLastHomeFocusId('home-lf-resume');
+            handlePlayLocalEpisode(item.series, item.episode);
           }}
           onOpenTimetable={() => {
             setLastHomeFocusId('header-timetable');
@@ -1181,15 +1197,15 @@ export function TvShell() {
           role="dialog"
           aria-modal="true"
           aria-label="Xác nhận thoát ứng dụng KidSafe TV"
-          className="fixed top-0 right-0 bottom-0 left-0 z-[54] flex items-center justify-center bg-slate-950/95 p-6"
+          className="fixed top-0 right-0 bottom-0 left-0 z-[54] flex items-center justify-center bg-[#0c0e22]/95 p-6"
         >
-          <div className="w-full max-w-xl rounded-3xl bg-[#131d33] border-2 border-sky-400/50 p-8 space-y-6 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500/20 border border-sky-400/40 text-sky-300">
+          <div className="w-full max-w-xl rounded-3xl bg-[#151936] border-2 border-[#ff4d8d]/45 p-8 space-y-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff4d8d] to-[#2f80ff] text-white shadow-lg">
               <ShieldCheck className="h-9 w-9" />
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-3xl font-extrabold text-white">
+              <h2 className="font-display text-3xl font-extrabold text-white">
                 Bạn muốn thoát KidSafe TV?
               </h2>
               <p className="text-lg text-slate-300 leading-relaxed">
@@ -1247,17 +1263,17 @@ export function TvShell() {
           role="dialog"
           aria-modal="true"
           aria-label="Tùy chọn Phụ huynh"
-          className="fixed top-0 right-0 bottom-0 left-0 z-[55] flex items-center justify-center bg-slate-950/90 p-6"
+          className="fixed top-0 right-0 bottom-0 left-0 z-[55] flex items-center justify-center bg-[#0c0e22]/92 p-6"
         >
-          <div className="w-full max-w-xl rounded-3xl bg-[#131d33] border-2 border-slate-600 p-8 space-y-6">
+          <div className="w-full max-w-xl rounded-3xl bg-[#151936] border-2 border-[#38bdf8]/40 p-8 space-y-6 shadow-2xl">
             <div className="flex items-center gap-3">
-              <Clock className="h-8 w-8 text-yellow-300" />
-              <h2 className="text-3xl font-extrabold text-white">
+              <Clock className="h-8 w-8 text-[#ff85b8]" />
+              <h2 className="font-display text-3xl font-extrabold text-white">
                 Quản lý TV (Phụ huynh)
               </h2>
             </div>
 
-            <div className="rounded-2xl bg-[#0b1220] border border-[#273859] p-4 text-lg text-slate-200 flex justify-between">
+            <div className="rounded-2xl bg-[#0c0e22] border border-[#93b2ff]/25 p-4 text-lg text-slate-200 flex justify-between">
               <span>Hạn mức hiện tại hôm nay:</span>
               <span className="font-extrabold text-yellow-300">
                 {timer.totalLimitMinutes} phút

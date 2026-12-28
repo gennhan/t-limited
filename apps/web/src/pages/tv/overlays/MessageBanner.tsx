@@ -87,9 +87,9 @@ export function MessageBanner({
       aria-live="polite"
       className="fixed left-0 right-0 top-5 z-[65] flex justify-center px-6 pointer-events-none"
     >
-      <div className="w-full max-w-4xl overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-900 via-sky-900 to-blue-900 border-2 border-yellow-400 shadow-2xl">
+      <div className="w-full max-w-4xl overflow-hidden rounded-3xl bg-gradient-to-r from-[#1b204a] via-[#2563eb] to-[#db2777] border-2 border-yellow-400 shadow-2xl">
         <div className="flex items-center gap-5 px-7 py-5">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-yellow-400 text-slate-950">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-yellow-400 text-[#0c0e22] shadow-md">
             <MessageSquareHeart className="h-9 w-9" />
           </div>
 
@@ -98,7 +98,7 @@ export function MessageBanner({
               <BellRing className="h-4 w-4" />
               <span>Tin nhắn từ Phụ huynh</span>
             </div>
-            <p className="text-2xl lg:text-4xl font-extrabold text-white leading-snug break-words">
+            <p className="font-display text-2xl lg:text-4xl font-extrabold text-white leading-snug break-words">
               {message}
             </p>
           </div>

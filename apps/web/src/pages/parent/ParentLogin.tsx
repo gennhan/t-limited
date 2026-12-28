@@ -90,17 +90,17 @@ export function ParentLogin({ onSuccess, onUseDemoMode }: ParentLoginProps) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col justify-center px-4 py-8">
+    <div className="min-h-screen bg-gradient-to-br from-[#eef3ff] via-[#f8f5ff] to-[#fff0f6] text-[#161b3d] flex flex-col justify-center px-4 py-8">
       <div className="mx-auto w-full max-w-md space-y-6">
         {/* Logo & Tiêu đề */}
         <div className="text-center space-y-2">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white shadow-lg shadow-indigo-500/25">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff4d8d] via-[#8b5cf6] to-[#2563eb] text-white shadow-lg shadow-[#ff4d8d]/30">
             <ShieldCheck className="h-9 w-9" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#161b3d]">
             KidSafe TV • Phụ Huynh
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 font-medium">
             Kết nối điện thoại để quản lý kênh an toàn, giờ xem và lịch học của bé
           </p>
         </div>
@@ -122,7 +122,7 @@ export function ParentLogin({ onSuccess, onUseDemoMode }: ParentLoginProps) {
         {/* Form Đăng nhập / Ghép đôi */}
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl bg-white border border-slate-200/90 shadow-sm p-6 space-y-5"
+          className="rounded-3xl bg-white border border-[#e3e8ff] shadow-[0_12px_32px_rgba(37,99,235,0.08)] p-6 space-y-5"
         >
           <div className="space-y-2">
             <label
@@ -195,7 +195,7 @@ export function ParentLogin({ onSuccess, onUseDemoMode }: ParentLoginProps) {
           <button
             type="submit"
             disabled={submitting || !isSupabaseConfigured}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-50 px-6 py-4 text-base font-extrabold text-white shadow-md shadow-indigo-600/20 transition"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#ff4d8d] hover:opacity-95 active:scale-[0.99] disabled:opacity-50 px-6 py-4 text-base font-extrabold text-white shadow-md shadow-[#ff4d8d]/25 transition"
           >
             {submitting ? (
               <>

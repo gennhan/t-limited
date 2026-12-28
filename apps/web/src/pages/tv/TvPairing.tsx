@@ -275,26 +275,26 @@ export function TvPairing({ onPaired, onUseDemoMode }: TvPairingProps) {
   return (
     <div
       ref={containerRef}
-      className="min-h-screen bg-[#0b1220] text-white flex flex-col justify-between p-8 lg:p-14"
+      className="min-h-screen tv-cosmic-bg text-[#f8faff] flex flex-col justify-between p-8 lg:p-14"
     >
       {/* Header thương hiệu */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 shadow-lg">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff4d8d] via-[#8b5cf6] to-[#2f80ff] shadow-[0_10px_25px_rgba(255,77,141,0.38)]">
             <Tv className="h-9 w-9 text-white" />
           </div>
           <div>
-            <h1 className="text-3xl lg:text-4xl font-extrabold tracking-tight">
+            <h1 className="font-display text-3xl lg:text-4xl font-extrabold tracking-tight text-white">
               KidSafe TV
             </h1>
-            <p className="text-lg text-slate-300">
+            <p className="text-lg text-[#cbd5f5]">
               Ghép đôi TV với điện thoại Phụ huynh
             </p>
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/35 px-5 py-2 text-lg font-bold text-emerald-300">
-          <ShieldCheck className="h-6 w-6" />
+        <div className="inline-flex items-center gap-2 rounded-full bg-[#2f80ff]/20 border border-[#38bdf8]/40 px-5 py-2 text-lg font-bold text-[#bae6fd]">
+          <ShieldCheck className="h-6 w-6 text-[#ff85b8]" />
           <span>Whitelist An Toàn • Không Quảng Cáo Rác</span>
         </div>
       </div>

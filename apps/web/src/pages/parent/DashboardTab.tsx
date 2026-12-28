@@ -60,10 +60,10 @@ export function DashboardTab({
 
   const progressColor =
     progressPercent >= 90
-      ? 'bg-red-500'
+      ? 'bg-gradient-to-r from-rose-500 to-red-600'
       : progressPercent >= 70
-        ? 'bg-amber-500'
-        : 'bg-emerald-500';
+        ? 'bg-gradient-to-r from-amber-400 to-[#ff4d8d]'
+        : 'bg-gradient-to-r from-[#2563eb] to-[#ff4d8d]';
 
   const handleAddBonus = async (minutes: number) => {
     if (isDemoMode) {
@@ -243,15 +243,15 @@ export function DashboardTab({
   return (
     <div className="space-y-4">
       {/* 1. Thẻ Tiến độ xem hôm nay + Video bé đang xem */}
-      <section className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-4">
+      <section className="rounded-3xl bg-white border border-[#e3e8ff] p-5 shadow-[0_6px_18px_rgba(37,99,235,0.06)] space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
-              <Clock className="h-4 w-4 text-indigo-600" />
+              <Clock className="h-4 w-4 text-[#2563eb]" />
               <span>Thời gian xem hôm nay</span>
             </div>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-slate-900 tabular-nums">
+              <span className="font-display text-3xl font-extrabold text-[#161b3d] tabular-nums">
                 {formatWatchedSummary(watchedSeconds)}
               </span>
               <span className="text-base font-semibold text-slate-500">
@@ -260,11 +260,11 @@ export function DashboardTab({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-indigo-50 border border-indigo-100 px-3.5 py-2 text-right">
-            <div className="text-[11px] font-bold uppercase text-indigo-600">
+          <div className="rounded-2xl bg-gradient-to-br from-[#ffe4f0] to-[#e0edff] border border-[#fbcfe8] px-3.5 py-2 text-right">
+            <div className="text-[11px] font-extrabold uppercase text-[#be185d]">
               Còn lại
             </div>
-            <div className="text-xl font-extrabold text-indigo-700 tabular-nums">
+            <div className="text-xl font-extrabold text-[#1d4ed8] tabular-nums">
               {remainingMinutes}p
             </div>
           </div>
@@ -272,7 +272,7 @@ export function DashboardTab({
 
         {/* Thanh tiến độ */}
         <div className="space-y-1.5">
-          <div className="h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#e8eeff]">
             <div
               className={`h-full rounded-full transition-all duration-300 ${progressColor}`}
               style={{
@@ -284,7 +284,7 @@ export function DashboardTab({
             <span>
               Hạn mức gốc: {household.daily_limit_minutes}p
               {bonusMinutes > 0 && (
-                <span className="ml-1.5 font-bold text-emerald-600">
+                <span className="ml-1.5 font-bold text-[#2563eb]">
                   (+{bonusMinutes}p thưởng)
                 </span>
               )}
@@ -296,13 +296,13 @@ export function DashboardTab({
         </div>
 
         {/* Video bé đang xem */}
-        <div className="flex items-center gap-3 rounded-2xl bg-slate-50 border border-slate-200/80 px-4 py-3">
-          <PlayCircle className="h-6 w-6 shrink-0 text-sky-600" />
+        <div className="flex items-center gap-3 rounded-2xl bg-[#f6f8ff] border border-[#dbe4ff] px-4 py-3">
+          <PlayCircle className="h-6 w-6 shrink-0 text-[#ff4d8d]" />
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
               Video bé đang xem
             </div>
-            <div className="text-sm font-bold text-slate-800 truncate">
+            <div className="text-sm font-bold text-[#1e2952] truncate">
               {household.current_video_title || 'Bé đang ở màn hình chọn video'}
             </div>
           </div>
@@ -310,8 +310,8 @@ export function DashboardTab({
       </section>
 
       {/* 2. Nút điều khiển nhanh 1 tay */}
-      <section className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-3.5">
-        <h2 className="text-base font-extrabold text-slate-900">
+      <section className="rounded-3xl bg-white border border-[#e3e8ff] p-5 shadow-[0_6px_18px_rgba(37,99,235,0.06)] space-y-3.5">
+        <h2 className="font-display text-lg font-extrabold text-[#161b3d]">
           Điều khiển nhanh TV
         </h2>
 
@@ -320,12 +320,12 @@ export function DashboardTab({
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleAddBonus(15)}
-            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 active:scale-[0.98] border border-emerald-200 py-4 px-3 text-emerald-800 font-extrabold transition disabled:opacity-50"
+            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#eff6ff] hover:bg-[#dbeafe] active:scale-[0.98] border border-[#bfdbfe] py-4 px-3 text-[#1d4ed8] font-extrabold transition disabled:opacity-50"
           >
             {busyAction === 'bonus-15' ? (
               <Loader2 className="h-6 w-6 animate-spin" />
             ) : (
-              <PlusCircle className="h-6 w-6 text-emerald-600" />
+              <PlusCircle className="h-6 w-6 text-[#2563eb]" />
             )}
             <span className="text-base">+15 phút</span>
           </button>
@@ -334,12 +334,12 @@ export function DashboardTab({
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleAddBonus(30)}
-            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-sky-50 hover:bg-sky-100 active:scale-[0.98] border border-sky-200 py-4 px-3 text-sky-800 font-extrabold transition disabled:opacity-50"
+            className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#fff0f6] hover:bg-[#ffe4f0] active:scale-[0.98] border border-[#fbcfe8] py-4 px-3 text-[#be185d] font-extrabold transition disabled:opacity-50"
           >
             {busyAction === 'bonus-30' ? (
               <Loader2 className="h-6 w-6 animate-spin" />
             ) : (
-              <PlusCircle className="h-6 w-6 text-sky-600" />
+              <PlusCircle className="h-6 w-6 text-[#ff4d8d]" />
             )}
             <span className="text-base">+30 phút</span>
           </button>
@@ -388,12 +388,12 @@ export function DashboardTab({
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleUnlock()}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 py-3 px-3 text-sm font-bold text-slate-700 transition disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#2563eb] to-[#ff4d8d] hover:opacity-95 py-3 px-3 text-sm font-extrabold text-white shadow-sm transition disabled:opacity-50"
           >
             {busyAction === 'unlock' ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Unlock className="h-4 w-4 text-slate-600" />
+              <Unlock className="h-4 w-4 text-white" />
             )}
             <span>
               {remainingMinutes <= 0
@@ -407,12 +407,12 @@ export function DashboardTab({
               type="button"
               disabled={busyAction !== null}
               onClick={() => void handleLaunchKidSafeLan()}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 py-3 px-3 text-sm font-bold text-indigo-800 transition disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#eff6ff] hover:bg-[#dbeafe] border border-[#bfdbfe] py-3 px-3 text-sm font-extrabold text-[#1d4ed8] transition disabled:opacity-50"
             >
               {busyAction === 'launch' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Tv className="h-4 w-4 text-indigo-600" />
+                <Tv className="h-4 w-4 text-[#2563eb]" />
               )}
               <span>Mở KidSafe TV (LAN)</span>
             </button>
@@ -421,10 +421,10 @@ export function DashboardTab({
       </section>
 
       {/* 3. Gửi tin nhắn lên TV */}
-      <section className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-4">
+      <section className="rounded-3xl bg-white border border-[#e3e8ff] p-5 shadow-[0_6px_18px_rgba(37,99,235,0.06)] space-y-4">
         <div className="flex items-center gap-2">
-          <MessageSquareText className="h-5 w-5 text-indigo-600" />
-          <h2 className="text-base font-extrabold text-slate-900">
+          <MessageSquareText className="h-5 w-5 text-[#ff4d8d]" />
+          <h2 className="font-display text-lg font-extrabold text-[#161b3d]">
             Nhắn tin lên màn hình TV
           </h2>
         </div>
@@ -436,12 +436,12 @@ export function DashboardTab({
             value={customMessage}
             onChange={(e) => setCustomMessage(e.target.value)}
             maxLength={140}
-            className="flex-1 rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15"
+            className="flex-1 rounded-2xl border border-[#d7e0ff] bg-[#f4f6ff] px-4 py-3 text-sm font-medium text-[#161b3d] placeholder:text-slate-400 focus:border-[#ff4d8d] focus:bg-white focus:ring-4 focus:ring-[#ff4d8d]/15"
           />
           <button
             type="submit"
             disabled={busyAction !== null || !customMessage.trim()}
-            className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition"
+            className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#ff4d8d] to-[#2563eb] hover:opacity-95 disabled:opacity-50 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition"
           >
             {busyAction === 'message' ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -464,7 +464,7 @@ export function DashboardTab({
                 type="button"
                 disabled={busyAction !== null}
                 onClick={() => void sendMessageText(msg)}
-                className="rounded-2xl bg-indigo-50/80 hover:bg-indigo-100 active:scale-[0.98] border border-indigo-200/80 px-3 py-3 text-left text-sm font-bold text-indigo-900 transition disabled:opacity-50"
+                className="rounded-2xl bg-[#f7f9ff] hover:bg-[#ffe4f0]/60 active:scale-[0.98] border border-[#dbe4ff] px-3 py-3 text-left text-sm font-bold text-[#2b3a67] transition disabled:opacity-50"
               >
                 {msg}
               </button>

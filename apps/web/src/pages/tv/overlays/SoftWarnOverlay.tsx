@@ -83,7 +83,7 @@ export function SoftWarnOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Nhắc nhở thời gian xem TV"
-      className="fixed top-0 right-0 bottom-0 left-0 z-40 flex flex-col justify-between bg-gradient-to-br from-blue-950 via-blue-900 to-sky-900 p-8 lg:p-12 text-white"
+      className="fixed top-0 right-0 bottom-0 left-0 z-40 flex flex-col justify-between bg-gradient-to-br from-[#0e1748] via-[#1b2e83] to-[#311b63] p-8 lg:p-12 text-white"
     >
       {/* Hàng trên: Nhãn nhắc nhở & đếm ngược tự đóng */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -112,7 +112,7 @@ export function SoftWarnOverlay({
             <span>{household.family_name}</span>
           </div>
 
-          <h1 className="text-4xl lg:text-6xl font-extrabold tracking-tight leading-tight text-white">
+          <h1 className="font-display text-4xl lg:text-6xl font-extrabold tracking-tight leading-tight text-white">
             Xem ít thôi, nhớ lịch học nhé!
           </h1>
 
@@ -143,9 +143,9 @@ export function SoftWarnOverlay({
               </div>
             </div>
 
-            <div className="h-5 w-full overflow-hidden rounded-full bg-blue-900 border border-sky-400/30">
+            <div className="h-5 w-full overflow-hidden rounded-full bg-[#0c0e22]/70 border border-[#38bdf8]/40">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-yellow-300 to-amber-400 transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-[#38bdf8] via-[#a855f7] to-[#ff4d8d] transition-all duration-300"
                 style={{ width: `${Math.max(4, progressPercent)}%` }}
               />
             </div>

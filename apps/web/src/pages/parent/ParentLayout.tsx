@@ -280,9 +280,9 @@ export function ParentLayout() {
 
   if (loading || !household) {
     return (
-      <div className="min-h-screen bg-slate-100 text-slate-800 flex flex-col items-center justify-center gap-3 p-6">
-        <Loader2 className="h-10 w-10 animate-spin text-indigo-600" />
-        <div className="text-sm font-bold text-slate-600">
+      <div className="min-h-screen bg-[#f5f7ff] text-[#161b3d] flex flex-col items-center justify-center gap-3 p-6">
+        <Loader2 className="h-10 w-10 animate-spin text-[#ff4d8d]" />
+        <div className="font-display text-base font-extrabold text-[#475569]">
           Đang tải bảng điều khiển Phụ huynh...
         </div>
       </div>
@@ -294,37 +294,37 @@ export function ParentLayout() {
     nowMs - Date.parse(household.last_active_at as string) < 120_000;
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 pb-24">
-      {/* Sticky Header mobile-first */}
-      <header className="sticky top-0 z-30 bg-white/95 border-b border-slate-200 backdrop-blur">
+    <div className="min-h-screen bg-[#f5f7ff] text-[#161b3d] pb-24">
+      {/* Sticky Header mobile-first Cosmic Pop (Xanh Dương -> Hồng Magenta đồng bộ TV) */}
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#1b204a] via-[#2563eb] to-[#ff4d8d] text-white shadow-md">
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3 px-4 py-3.5">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/20 border border-white/35 text-white">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-extrabold text-slate-900 truncate">
+                <h1 className="font-display text-lg font-extrabold text-white truncate leading-tight">
                   {household.family_name}
                 </h1>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold border ${
                     isRecentlyActive
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-slate-100 text-slate-500'
+                      ? 'bg-emerald-400/25 border-emerald-200/60 text-emerald-50'
+                      : 'bg-white/15 border-white/25 text-white/90'
                   }`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      isRecentlyActive ? 'bg-emerald-500' : 'bg-slate-400'
+                      isRecentlyActive ? 'bg-emerald-300' : 'bg-white/70'
                     }`}
                   />
                   {isRecentlyActive ? 'TV Online' : 'Đang chờ'}
                 </span>
               </div>
-              <div className="text-xs font-semibold text-slate-500">
+              <div className="text-xs font-semibold text-white/90">
                 Mã TV:{' '}
-                <span className="font-mono text-indigo-700">
+                <span className="font-mono font-extrabold text-yellow-200">
                   {formatPairingCode(household.pairing_code)}
                 </span>
               </div>
@@ -335,7 +335,7 @@ export function ParentLayout() {
             type="button"
             onClick={handleLogout}
             aria-label="Đăng xuất"
-            className="flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition"
+            className="flex items-center gap-1.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/25 px-3 py-2 text-xs font-extrabold text-white transition"
           >
             <LogOut className="h-4 w-4" />
             <span>Đổi TV</span>
@@ -402,7 +402,7 @@ export function ParentLayout() {
       {/* Thanh Bottom Navigation 3 Tab tối ưu thao tác 1 tay */}
       <nav
         aria-label="Điều hướng trang Phụ huynh"
-        className="fixed inset-x-0 bottom-0 z-30 bg-white border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]"
+        className="fixed inset-x-0 bottom-0 z-30 bg-white border-t border-[#e3e8ff] shadow-[0_-6px_22px_rgba(37,99,235,0.08)]"
       >
         <div className="mx-auto grid max-w-lg grid-cols-3">
           <button
@@ -410,7 +410,7 @@ export function ParentLayout() {
             onClick={() => setActiveTab('dashboard')}
             className={`flex flex-col items-center justify-center gap-1 py-3 text-xs font-extrabold transition ${
               activeTab === 'dashboard'
-                ? 'text-indigo-600'
+                ? 'text-[#ff4d8d]'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -423,7 +423,7 @@ export function ParentLayout() {
             onClick={() => setActiveTab('channels')}
             className={`flex flex-col items-center justify-center gap-1 py-3 text-xs font-extrabold transition ${
               activeTab === 'channels'
-                ? 'text-indigo-600'
+                ? 'text-[#ff4d8d]'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -436,7 +436,7 @@ export function ParentLayout() {
             onClick={() => setActiveTab('settings')}
             className={`flex flex-col items-center justify-center gap-1 py-3 text-xs font-extrabold transition ${
               activeTab === 'settings'
-                ? 'text-indigo-600'
+                ? 'text-[#ff4d8d]'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >

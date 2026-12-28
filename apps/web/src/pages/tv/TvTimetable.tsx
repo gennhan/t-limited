@@ -53,31 +53,31 @@ export function TvTimetable({
 
   const progressBarColor =
     progressPercent >= 90
-      ? 'bg-red-500'
+      ? 'bg-gradient-to-r from-rose-500 to-red-500'
       : progressPercent >= 70
-        ? 'bg-amber-400'
-        : 'bg-emerald-400';
+        ? 'bg-gradient-to-r from-amber-400 to-[#ff4d8d]'
+        : 'bg-gradient-to-r from-[#38bdf8] via-[#6366f1] to-[#ff4d8d]';
 
   return (
     <div
       ref={containerRef}
-      className="min-h-screen bg-[#0b1220] text-white p-6 lg:p-10 flex flex-col gap-6"
+      className="min-h-screen tv-cosmic-bg text-[#f8faff] p-6 lg:p-10 flex flex-col gap-6"
     >
       {/* Layout 2 cột chuẩn TV 10-foot */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         {/* CỘT TRÁI: Đồng hồ lớn + Ngày + Tiến độ xem + Ghi chú trực + Nút Quay lại */}
-        <aside className="lg:col-span-4 flex flex-col justify-between gap-6 rounded-3xl bg-[#131d33] border border-[#273859] p-6 lg:p-8">
+        <aside className="lg:col-span-4 flex flex-col justify-between gap-6 rounded-3xl bg-[#151936]/95 border border-[#93b2ff]/20 p-6 lg:p-8 shadow-xl">
           <div className="space-y-6">
             {/* Trường & Lớp */}
             <div className="flex items-center gap-3 text-sky-300">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/20 border border-sky-400/35">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff4d8d] to-[#2f80ff] text-white shadow-md">
                 <GraduationCap className="h-7 w-7" />
               </div>
               <div>
-                <div className="text-lg font-extrabold text-white">
+                <div className="font-display text-xl font-extrabold text-white">
                   {household.school_name || 'Chưa cập nhật tên trường'}
                 </div>
-                <div className="text-base font-semibold text-sky-300">
+                <div className="text-base font-bold text-[#ff85b8]">
                   {[household.class_name, household.family_name]
                     .filter(Boolean)
                     .join(' • ')}
@@ -86,30 +86,30 @@ export function TvTimetable({
             </div>
 
             {/* Đồng hồ số cỡ lớn */}
-            <div className="rounded-3xl bg-[#0b1220] border border-[#273859] p-6 text-center space-y-2">
+            <div className="rounded-3xl bg-[#0c0e22] border border-[#38bdf8]/30 p-6 text-center space-y-2">
               <div className="text-6xl xl:text-7xl font-extrabold tracking-tight text-white tabular-nums">
                 {formatClockTime(now, true)}
               </div>
-              <div className="text-xl lg:text-2xl font-bold text-sky-300">
+              <div className="text-xl lg:text-2xl font-bold text-[#7dd3fc]">
                 {formatVietnameseDate(now)}
               </div>
             </div>
 
             {/* Thanh tiến độ xem TV hôm nay */}
-            <div className="rounded-3xl bg-[#0b1220] border border-[#273859] p-5 space-y-3">
+            <div className="rounded-3xl bg-[#0c0e22] border border-[#ff4d8d]/30 p-5 space-y-3">
               <div className="flex items-center justify-between text-lg font-bold">
-                <span className="text-slate-300">Tiến độ xem hôm nay</span>
-                <span className="text-yellow-300 tabular-nums">
+                <span className="text-[#cbd5f5]">Năng lượng xem hôm nay</span>
+                <span className="text-[#ff85b8] tabular-nums">
                   Còn {remainingMinutes}p
                 </span>
               </div>
               <div className="text-2xl font-extrabold text-white tabular-nums">
                 {formatWatchedSummary(watchedSeconds)}{' '}
-                <span className="text-lg font-semibold text-slate-400">
+                <span className="text-lg font-semibold text-[#9aa9cc]">
                   / {totalLimitMinutes} phút
                 </span>
               </div>
-              <div className="h-4 w-full overflow-hidden rounded-full bg-slate-800">
+              <div className="h-4 w-full overflow-hidden rounded-full bg-[#1e254b]">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${progressBarColor}`}
                   style={{ width: `${Math.max(progressPercent, watchedSeconds > 0 ? 4 : 0)}%` }}
@@ -144,11 +144,11 @@ export function TvTimetable({
         </aside>
 
         {/* CỘT PHẢI: Bảng Thời khóa biểu Thứ 2 – Thứ 7 */}
-        <section className="lg:col-span-8 flex flex-col rounded-3xl bg-[#131d33] border border-[#273859] p-6 lg:p-8 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#273859] pb-4">
+        <section className="lg:col-span-8 flex flex-col rounded-3xl bg-[#151936]/95 border border-[#93b2ff]/20 p-6 lg:p-8 space-y-5 shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#93b2ff]/20 pb-4">
             <div className="flex items-center gap-3">
-              <CalendarDays className="h-8 w-8 text-yellow-300" />
-              <h1 className="text-3xl lg:text-4xl font-extrabold text-white">
+              <CalendarDays className="h-8 w-8 text-[#ff85b8]" />
+              <h1 className="font-display text-3xl lg:text-4xl font-extrabold text-white">
                 Thời khóa biểu (Thứ 2 – Thứ 7)
               </h1>
             </div>
@@ -158,8 +158,8 @@ export function TvTimetable({
                 <Sun className="h-5 w-5 text-amber-300" />
                 Buổi Sáng
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/20 border border-indigo-400/35 px-3.5 py-1.5 text-indigo-200">
-                <Moon className="h-5 w-5 text-indigo-300" />
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff4d8d]/15 border border-[#ff4d8d]/35 px-3.5 py-1.5 text-[#ffb3d1]">
+                <Moon className="h-5 w-5 text-[#ff85b8]" />
                 Buổi Chiều
               </span>
             </div>
@@ -178,22 +178,22 @@ export function TvTimetable({
                   {...getItemProps(focusId, () => undefined, 'two-col-right')}
                   className={`grid grid-cols-1 md:grid-cols-12 items-center gap-4 rounded-2xl border-2 px-5 py-4 cursor-pointer ${
                     isToday
-                      ? 'bg-emerald-950/50 border-emerald-400'
-                      : 'bg-[#0f182b] border-[#243452]'
+                      ? 'bg-gradient-to-r from-[#ff4d8d]/20 to-[#2f80ff]/25 border-[#ff7ab0]'
+                      : 'bg-[#0c0e22]/85 border-[#93b2ff]/20'
                   } ${tvFocusClass(focused)}`}
                 >
                   {/* Thứ trong tuần */}
                   <div className="md:col-span-2 flex md:flex-col items-center md:items-start gap-2">
-                    <span className="text-2xl font-extrabold text-white">
+                    <span className="font-display text-2xl font-extrabold text-white">
                       {day.dayLabel}
                     </span>
                     {isToday && (
-                      <span className="rounded-full bg-emerald-400 px-3 py-0.5 text-xs font-extrabold uppercase text-slate-950">
+                      <span className="rounded-full bg-gradient-to-r from-[#ff4d8d] to-[#2f80ff] px-3 py-0.5 text-xs font-extrabold uppercase text-white">
                         Hôm nay
                       </span>
                     )}
                     {isNextMonday && (
-                      <span className="rounded-full bg-sky-400 px-3 py-0.5 text-xs font-extrabold uppercase text-slate-950">
+                      <span className="rounded-full bg-[#38bdf8] px-3 py-0.5 text-xs font-extrabold uppercase text-[#0c0e22]">
                         Ngày mai
                       </span>
                     )}
@@ -210,7 +210,7 @@ export function TvTimetable({
                         day.morningSubjects.map((subj, idx) => (
                           <span
                             key={`${day.dayOfWeek}-m-${idx}`}
-                            className="rounded-xl bg-[#1a2742] border border-amber-400/25 px-3 py-1.5 text-base lg:text-lg font-semibold text-white"
+                            className="rounded-xl bg-[#1c2247] border border-[#38bdf8]/35 px-3 py-1.5 text-base lg:text-lg font-semibold text-white"
                           >
                             {subj}
                           </span>
@@ -225,7 +225,7 @@ export function TvTimetable({
 
                   {/* Buổi Chiều */}
                   <div className="md:col-span-5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-300">
+                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#ff85b8]">
                       <Moon className="h-4 w-4" />
                       <span>Chiều</span>
                     </div>
@@ -234,7 +234,7 @@ export function TvTimetable({
                         day.afternoonSubjects.map((subj, idx) => (
                           <span
                             key={`${day.dayOfWeek}-a-${idx}`}
-                            className="rounded-xl bg-[#192340] border border-indigo-400/30 px-3 py-1.5 text-base lg:text-lg font-semibold text-slate-100"
+                            className="rounded-xl bg-[#1c2247] border border-[#ff4d8d]/35 px-3 py-1.5 text-base lg:text-lg font-semibold text-slate-100"
                           >
                             {subj}
                           </span>

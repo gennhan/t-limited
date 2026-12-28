@@ -7,8 +7,8 @@
   body,
   #root {
     min-height: 100%;
-    background-color: #0b1220;
-    color: #ffffff;
+    background-color: #0c0e22;
+    color: #f8faff;
   }
 
   /* Prevent default browser outline from competing with our custom TV yellow focus ring */
@@ -18,6 +18,15 @@
 }
 
 @layer components {
+  /* Cosmic Pop Aurora Background — thuần CSS gradient tĩnh, 0 backdrop-blur, siêu mượt trên Tizen Chromium 85 & Android TV 2GB RAM */
+  .tv-cosmic-bg {
+    background-color: #0c0e22;
+    background-image:
+      radial-gradient(720px 420px at 8% -4%, rgba(255, 77, 141, 0.22), transparent 64%),
+      radial-gradient(760px 440px at 92% 0%, rgba(47, 128, 255, 0.24), transparent 64%),
+      radial-gradient(560px 340px at 50% 106%, rgba(139, 92, 246, 0.14), transparent 65%);
+  }
+
   /* Standard high-contrast 10-foot TV D-Pad focus ring (visible from 3m) */
   .tv-focus-active {
     @apply ring-4 ring-yellow-400 scale-105 z-20 transition-transform duration-150;
@@ -54,11 +63,11 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b1220;
+  background: #0c0e22;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2b3c60;
+  background: #33407a;
   border-radius: 9999px;
 }
 

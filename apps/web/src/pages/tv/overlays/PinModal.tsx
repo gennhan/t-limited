@@ -345,17 +345,17 @@ export function PinModal({
       className="fixed top-0 right-0 bottom-0 left-0 z-[60] flex items-center justify-center bg-slate-950/95 p-6 text-white"
     >
       <div
-        className={`w-full max-w-xl rounded-3xl bg-[#131d33] border-2 border-slate-700 p-8 shadow-2xl space-y-6 ${
+        className={`w-full max-w-xl rounded-3xl bg-[#151936] border-2 border-[#ff4d8d]/40 p-8 shadow-2xl space-y-6 ${
           shaking ? 'animate-tv-shake border-red-400' : ''
         }`}
       >
         {/* Tiêu đề */}
         <div className="text-center space-y-2">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-yellow-400/20 border border-yellow-400/40 text-yellow-300">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff4d8d] to-[#2f80ff] text-white shadow-lg">
             <KeyRound className="h-9 w-9" />
           </div>
-          <h2 className="text-3xl font-extrabold text-white">{title}</h2>
-          <p className="text-lg text-slate-300">{subtitle}</p>
+          <h2 className="font-display text-3xl font-extrabold text-white">{title}</h2>
+          <p className="text-lg text-[#cbd5f5]">{subtitle}</p>
         </div>
 
         {/* 4 ô hiển thị mã PIN */}
@@ -432,10 +432,10 @@ export function PinModal({
                 {...getItemProps(item.id, handlePress, 'pin-pad')}
                 className={`flex h-16 items-center justify-center gap-2 rounded-2xl text-2xl font-extrabold cursor-pointer ${
                   isOk
-                    ? 'bg-emerald-600 text-white border border-emerald-400'
+                    ? 'bg-gradient-to-r from-[#2f80ff] to-[#ff4d8d] text-white border border-white/30'
                     : isDelete
-                      ? 'bg-slate-800 text-amber-200 border border-slate-600'
-                      : 'bg-[#1f2f50] text-white border border-slate-600/80'
+                      ? 'bg-[#0c0e22] text-[#ff99c2] border border-[#ff4d8d]/40'
+                      : 'bg-[#1c2247] text-white border border-[#93b2ff]/25'
                 } ${tvFocusClass(isFocused(item.id))}`}
               >
                 {isDelete && <Delete className="h-6 w-6" />}
