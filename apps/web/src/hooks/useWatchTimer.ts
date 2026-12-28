@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getVietnamDateKey } from '../data/mockData';
 import {
   callAddBonusMinutes,
@@ -92,6 +92,8 @@ export function useWatchTimer({
   const [softWarnReason, setSoftWarnReason] = useState<SoftWarnReason>('interval');
   const [hardLockOpen, setHardLockOpen] = useState<boolean>(false);
   const [hardLockReason, setHardLockReason] = useState<HardLockReason>('limit');
+  const hardLockReasonRef = useRef<HardLockReason>(hardLockReason);
+  hardLockReasonRef.current = hardLockReason;
 
   const lastFinal5WarnLimitRef = useRef<number>(-1);
 
@@ -279,15 +281,21 @@ export function useWatchTimer({
       setUsage(next);
 
       const limitSec = (dailyLimitRef.current + next.bonusMinutes) * 60;
+      const curReason = hardLockReasonRef.current;
       if (limitSec > 0 && next.watchedSeconds >= limitSec) {
         setSoftWarnOpen(false);
-        setHardLockReason((prev) => (prev === 'remote' ? 'remote' : 'limit'));
+        setHardLockReason((prev) =>
+          prev === 'remote' || prev === 'quiet' ? prev : 'limit',
+        );
         setHardLockOpen(true);
       } else {
-        setHardLockOpen((prev) => (prev && hardLockReason === 'remote' ? true : false));
+        // Không gỡ nhầm khóa cứng do Phụ huynh bấm Khóa (remote), Giờ cấm xem (quiet) hay Dev (F3)
+        const keepNonLimitLock =
+          curReason === 'remote' || curReason === 'quiet' || curReason === 'dev';
+        setHardLockOpen((prev) => (prev && keepNonLimitLock ? true : false));
       }
     },
-    [hardLockReason],
+    [],
   );
 
   const triggerSoftWarn = useCallback(() => {
@@ -377,26 +385,50 @@ export function useWatchTimer({
     }
   }, [householdId]);
 
-  return {
-    usageDate: usage.usageDate,
-    watchedSeconds: usage.watchedSeconds,
-    dailyLimitMinutes,
-    bonusMinutes: usage.bonusMinutes,
-    totalLimitMinutes,
-    totalLimitSeconds,
-    remainingSeconds,
-    progressPercent,
-    isLimitReached,
-    softWarnOpen,
-    softWarnReason,
-    hardLockOpen,
-    hardLockReason,
-    triggerSoftWarn,
-    dismissSoftWarn,
-    triggerHardLock,
-    unlockHardLock,
-    grantBonusMinutes,
-    resetTodayUsage,
-    syncUsageFromServer,
-  };
+  return useMemo(
+    () => ({
+      usageDate: usage.usageDate,
+      watchedSeconds: usage.watchedSeconds,
+      dailyLimitMinutes,
+      bonusMinutes: usage.bonusMinutes,
+      totalLimitMinutes,
+      totalLimitSeconds,
+      remainingSeconds,
+      progressPercent,
+      isLimitReached,
+      softWarnOpen,
+      softWarnReason,
+      hardLockOpen,
+      hardLockReason,
+      triggerSoftWarn,
+      dismissSoftWarn,
+      triggerHardLock,
+      unlockHardLock,
+      grantBonusMinutes,
+      resetTodayUsage,
+      syncUsageFromServer,
+    }),
+    [
+      usage.usageDate,
+      usage.watchedSeconds,
+      dailyLimitMinutes,
+      usage.bonusMinutes,
+      totalLimitMinutes,
+      totalLimitSeconds,
+      remainingSeconds,
+      progressPercent,
+      isLimitReached,
+      softWarnOpen,
+      softWarnReason,
+      hardLockOpen,
+      hardLockReason,
+      triggerSoftWarn,
+      dismissSoftWarn,
+      triggerHardLock,
+      unlockHardLock,
+      grantBonusMinutes,
+      resetTodayUsage,
+      syncUsageFromServer,
+    ],
+  );
 }

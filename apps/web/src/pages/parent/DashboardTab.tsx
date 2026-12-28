@@ -117,14 +117,36 @@ export function DashboardTab({
   };
 
   const handleUnlock = async () => {
+    const needAutoBonus = remainingMinutes <= 0;
     if (isDemoMode) {
-      onNotify('[Demo] Đã gửi lệnh mở khóa TV từ xa!');
+      if (needAutoBonus) {
+        onUsageUpdated({
+          household_id: household.id,
+          usage_date: getVietnamDateKey(),
+          watched_seconds: watchedSeconds,
+          bonus_minutes: bonusMinutes + 15,
+        });
+        onNotify('[Demo] Đã hết giờ gốc — đã mở khóa và gia hạn +15 phút!');
+      } else {
+        onNotify('[Demo] Đã gửi lệnh mở khóa TV từ xa!');
+      }
       return;
     }
     setBusyAction('unlock');
     try {
-      await sendTvCommand(household.id, 'unlock');
-      onNotify('Đã gửi lệnh mở khóa TV từ xa!');
+      if (needAutoBonus) {
+        const updated = await callAddBonusMinutes({
+          householdId: household.id,
+          usageDate: getVietnamDateKey(),
+          minutes: 15,
+        });
+        onUsageUpdated(updated);
+        await sendTvCommand(household.id, 'add_bonus', { minutes: 15 });
+        onNotify('Hết giờ quy định — đã mở khóa & gia hạn thêm +15 phút!');
+      } else {
+        await sendTvCommand(household.id, 'unlock');
+        onNotify('Đã gửi lệnh mở khóa TV từ xa!');
+      }
     } catch (error) {
       onNotify(
         error instanceof Error ? error.message : 'Gửi lệnh mở khóa thất bại.',
@@ -373,7 +395,11 @@ export function DashboardTab({
             ) : (
               <Unlock className="h-4 w-4 text-slate-600" />
             )}
-            <span>Mở khóa màn hình đỏ</span>
+            <span>
+              {remainingMinutes <= 0
+                ? 'Mở khóa & cộng +15 phút'
+                : 'Mở khóa màn hình đỏ'}
+            </span>
           </button>
 
           {Boolean((household.media_server_url ?? '').trim()) && (

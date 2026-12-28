@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Power, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, KeyRound, Power, ShieldAlert } from 'lucide-react';
+import { tvFocusClass } from '../../../hooks/useSpatialNav';
 import { normalizeTvKey } from '../../../lib/tizenKeys';
 
 interface PowerOffOverlayProps {
   open: boolean;
+  pinModalOpen: boolean;
   statusMessage: string | null;
   completed: boolean;
   onCountdownDone: () => void;
@@ -14,6 +16,7 @@ const REMOTE_POWER_OFF_SECONDS = 5;
 
 export function PowerOffOverlay({
   open,
+  pinModalOpen,
   statusMessage,
   completed,
   onCountdownDone,
@@ -27,23 +30,28 @@ export function PowerOffOverlay({
       return;
     }
     setCountdown(REMOTE_POWER_OFF_SECONDS);
+  }, [open]);
+
+  // Đếm ngược 5 giây (tự tạm dừng nếu phụ huynh đang mở PinModal hủy lệnh tắt)
+  useEffect(() => {
+    if (!open || pinModalOpen || completed) return;
 
     const timer = window.setInterval(() => {
       setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [open]);
+  }, [open, pinModalOpen, completed]);
 
   useEffect(() => {
-    if (open && countdown === 0 && !completed) {
+    if (open && !pinModalOpen && countdown === 0 && !completed) {
       onCountdownDone();
     }
-  }, [open, countdown, completed, onCountdownDone]);
+  }, [open, pinModalOpen, countdown, completed, onCountdownDone]);
 
-  // Khóa phím thoát khi đang tắt TV từ xa; vẫn cho phép phụ huynh bấm số 0-9 mở PIN
+  // Khóa phím thoát khi đang tắt TV từ xa; hỗ trợ cả OK/Enter (SolarCell/Android Remote) và phím số 0–9
   useEffect(() => {
-    if (!open) return;
+    if (!open || pinModalOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const normalized = normalizeTvKey(event);
@@ -52,12 +60,17 @@ export function PowerOffOverlay({
 
       if (normalized.action === 'DIGIT' && normalized.digit) {
         onRequestPin(normalized.digit);
+        return;
+      }
+
+      if (normalized.action === 'ENTER') {
+        onRequestPin();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [open, onRequestPin]);
+  }, [open, pinModalOpen, onRequestPin]);
 
   if (!open) return null;
 
@@ -97,12 +110,30 @@ export function PowerOffOverlay({
         ) : (
           <p className="text-2xl text-slate-300 leading-relaxed">
             {statusMessage ||
-              'Đã gửi lệnh tắt nguồn TV. Bấm phím số 0–9 để phụ huynh nhập mã PIN mở khóa lại nếu cần.'}
+              'Đã gửi lệnh tắt nguồn TV. Nhấn OK / Enter hoặc phím 0–9 để phụ huynh nhập mã PIN mở khóa lại.'}
           </p>
         )}
 
+        <div className="pt-2 flex justify-center">
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => onRequestPin()}
+            className={`flex items-center gap-3 rounded-2xl bg-yellow-400 px-8 py-4 text-xl lg:text-2xl font-extrabold text-slate-950 cursor-pointer ${tvFocusClass(
+              !pinModalOpen,
+            )}`}
+          >
+            <KeyRound className="h-6 w-6" />
+            <span>
+              {completed
+                ? 'Mở khóa bằng mã PIN (Phụ huynh)'
+                : 'Hủy tắt & Mở khóa bằng PIN (OK)'}
+            </span>
+          </button>
+        </div>
+
         <p className="text-lg text-slate-400">
-          Phụ huynh có thể nhấn phím số <strong>0–9</strong> để nhập mã PIN mở khóa lại.
+          Hỗ trợ mọi Remote TV (nhấn <strong>OK / Enter</strong> mở bàn phím ảo) hoặc phím số <strong>0–9</strong>.
         </p>
       </div>
     </div>

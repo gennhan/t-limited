@@ -129,24 +129,58 @@ export function SettingsTab({
   const [afternoonInput, setAfternoonInput] = useState('');
   const [savingTimetable, setSavingTimetable] = useState(false);
 
+  // Đồng bộ từng nhóm cấu hình độc lập theo đúng cột dữ liệu — tuyệt đối KHÔNG ghi đè form đang nhập khi có heartbeat `last_active_at` hoặc `current_video_title`
   useEffect(() => {
     setMediaServerUrl(household.media_server_url || '');
     setMediaServerToken(household.media_server_token || '');
     setLibraryOnlyMode(Boolean(household.library_only_mode));
+  }, [
+    household.id,
+    household.media_server_url,
+    household.media_server_token,
+    household.library_only_mode,
+  ]);
+
+  useEffect(() => {
     setQuietHoursEnabled(Boolean(household.quiet_hours_enabled));
     setQuietStartTime(household.quiet_start_time || '21:30');
     setQuietEndTime(household.quiet_end_time || '06:30');
     setQuietLabel(household.quiet_label || 'Đến giờ đi ngủ rồi!');
+  }, [
+    household.id,
+    household.quiet_hours_enabled,
+    household.quiet_start_time,
+    household.quiet_end_time,
+    household.quiet_label,
+  ]);
+
+  useEffect(() => {
     setFamilyName(household.family_name);
     setDailyLimit(household.daily_limit_minutes);
     setSoftWarnInterval(household.soft_warn_interval_minutes);
     setPinCode(household.pin_code);
     setSmartThingsDeviceId(household.smartthings_device_id || '');
     setSmartThingsPat(household.smartthings_pat || '');
+  }, [
+    household.id,
+    household.family_name,
+    household.daily_limit_minutes,
+    household.soft_warn_interval_minutes,
+    household.pin_code,
+    household.smartthings_device_id,
+    household.smartthings_pat,
+  ]);
+
+  useEffect(() => {
     setSchoolName(household.school_name || '');
     setClassName(household.class_name || '');
     setDutyNote(household.duty_note || '');
-  }, [household]);
+  }, [
+    household.id,
+    household.school_name,
+    household.class_name,
+    household.duty_note,
+  ]);
 
   useEffect(() => {
     if (timetable.length === 6) {
@@ -305,14 +339,14 @@ export function SettingsTab({
   const handleSaveGeneral = async (event: FormEvent) => {
     event.preventDefault();
     const cleanPin = pinCode.replace(/\D/g, '');
-    if (cleanPin.length < 4 || cleanPin.length > 6) {
-      onNotify('Mã PIN phụ huynh phải gồm từ 4 đến 6 chữ số.', true);
+    if (cleanPin.length !== 4) {
+      onNotify('Mã PIN phụ huynh phải gồm đúng 4 chữ số.', true);
       return;
     }
 
-    const safeLimit = Math.max(5, Math.min(600, Math.floor(dailyLimit) || 60));
+    const safeLimit = Math.max(1, Math.min(600, Math.floor(dailyLimit) || 60));
     const safeWarn = Math.max(
-      5,
+      1,
       Math.min(180, Math.floor(softWarnInterval) || 30),
     );
 
@@ -702,6 +736,7 @@ export function SettingsTab({
 
       {/* PHẦN 1: CÀI ĐẶT THỜI GIAN, PIN & SMARTTHINGS */}
       <form
+        noValidate
         onSubmit={handleSaveGeneral}
         className="rounded-3xl bg-white border border-slate-200/90 p-5 shadow-sm space-y-5"
       >
@@ -754,7 +789,7 @@ export function SettingsTab({
           </div>
           <input
             type="number"
-            min={5}
+            min={1}
             max={600}
             value={dailyLimit}
             onChange={(e) => setDailyLimit(Number(e.target.value))}
@@ -799,9 +834,10 @@ export function SettingsTab({
           <input
             type="text"
             inputMode="numeric"
+            maxLength={4}
             value={pinCode}
             onChange={(e) =>
-              setPinCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+              setPinCode(e.target.value.replace(/\D/g, '').slice(0, 4))
             }
             placeholder="1234"
             className="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-base font-extrabold tracking-[0.25em] text-slate-900 focus:border-indigo-500 focus:bg-white"

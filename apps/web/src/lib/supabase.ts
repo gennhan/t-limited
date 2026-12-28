@@ -4,6 +4,7 @@ import type {
   HouseholdConfig,
   TimetableDay,
   TimetableRow,
+  TvCommandRow,
   TvCommandType,
   WhitelistChannelRow,
 } from '../types/tv';
@@ -349,4 +350,23 @@ export async function acknowledgeTvCommand(commandId: string): Promise<void> {
     .from('tv_commands')
     .update({ acknowledged_at: new Date().toISOString() })
     .eq('id', commandId);
+}
+
+/** Kéo bù các lệnh chưa được TV xác nhận (dùng khi TV vừa có mạng trở lại sau lúc mất Wi-Fi) */
+export async function fetchPendingTvCommands(
+  householdId: string,
+  sinceIso: string,
+): Promise<TvCommandRow[]> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from('tv_commands')
+    .select('*')
+    .eq('household_id', householdId)
+    .is('acknowledged_at', null)
+    .gte('created_at', sinceIso)
+    .order('created_at', { ascending: true })
+    .limit(10);
+
+  if (error) return [];
+  return (data as TvCommandRow[] | null) ?? [];
 }

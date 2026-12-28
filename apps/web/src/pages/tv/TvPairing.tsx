@@ -421,10 +421,10 @@ export function TvPairing({ onPaired, onUseDemoMode }: TvPairingProps) {
                 </div>
               </div>
 
-              <div className="text-lg text-slate-300 space-y-1">
-                <div>
-                  Hoặc mở trực tiếp:{' '}
-                  <span className="font-mono text-sky-300 break-all">
+              <div className="text-lg text-slate-300 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>Hoặc mở trực tiếp:</span>
+                  <span className="inline-block rounded-xl bg-[#0b1220] border border-sky-400/30 px-3 py-1 font-mono text-base text-sky-300 whitespace-nowrap">
                     {parentUrl}
                   </span>
                 </div>

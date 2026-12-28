@@ -240,15 +240,38 @@ export function TvShell() {
     currentVideoTitle: currentPlayingTitle,
   });
 
+  const {
+    hardLockOpen: timerHardLockOpen,
+    hardLockReason: timerHardLockReason,
+    triggerSoftWarn: timerTriggerSoftWarn,
+    triggerHardLock: timerTriggerHardLock,
+    unlockHardLock: timerUnlockHardLock,
+  } = timer;
+
+  // Heartbeat trạng thái TV Online mỗi 60s khi TV đang mở (kể cả lúc chỉ duyệt Home/Library)
+  useEffect(() => {
+    if (!isLiveSupabaseMode || !householdId || pageHidden) return;
+
+    const pingOnline = () => {
+      void updateHousehold(householdId, {
+        last_active_at: new Date().toISOString(),
+      }).catch(() => undefined);
+    };
+
+    pingOnline();
+    const id = window.setInterval(pingOnline, 60_000);
+    return () => window.clearInterval(id);
+  }, [isLiveSupabaseMode, householdId, pageHidden]);
+
   // Quản lý Screen Saver Samsung QLED Q60B: tắt khi video đang phát, bật lại khi dừng/khóa
   useEffect(() => {
     const keepAwake =
-      isActivelyPlayingVideo && !timer.softWarnOpen && !timer.hardLockOpen;
+      isActivelyPlayingVideo && !timer.softWarnOpen && !timerHardLockOpen;
     setTizenScreenSaver(!keepAwake);
     return () => {
       setTizenScreenSaver(true);
     };
-  }, [isActivelyPlayingVideo, timer.softWarnOpen, timer.hardLockOpen]);
+  }, [isActivelyPlayingVideo, timer.softWarnOpen, timerHardLockOpen]);
 
   // Kiểm tra Khung giờ cấm xem tự động (Giờ ngủ / Giờ học) mỗi giây
   const inQuietHoursNow = isWithinQuietHours(
@@ -263,27 +286,35 @@ export function TvShell() {
     const isBypassed = Date.now() < quietBypassUntilMs;
 
     if (inQuietHoursNow && !isBypassed) {
-      if (!timer.hardLockOpen) {
+      if (!timerHardLockOpen) {
         setPinModalOpen(false);
         setParentActionsOpen(false);
         setExitConfirmOpen(false);
-        timer.triggerHardLock('quiet');
+        timerTriggerHardLock('quiet');
       }
-    } else if (!inQuietHoursNow && timer.hardLockOpen && timer.hardLockReason === 'quiet') {
-      timer.unlockHardLock();
+    } else if (
+      !inQuietHoursNow &&
+      timerHardLockOpen &&
+      timerHardLockReason === 'quiet'
+    ) {
+      timerUnlockHardLock();
     }
   }, [
     demoMode,
     householdId,
     inQuietHoursNow,
     quietBypassUntilMs,
-    timer,
+    timerHardLockOpen,
+    timerHardLockReason,
+    timerTriggerHardLock,
+    timerUnlockHardLock,
   ]);
 
   // Tải kho video Little Fox từ Ubuntu Media Server
   const loadLocalLibrary = useCallback(
     async (serverUrl: string, serverToken: string) => {
       const cleanedUrl = serverUrl.trim();
+      const cleanedToken = serverToken.trim();
       if (!cleanedUrl) {
         setLibraryLevels([]);
         setLibraryError(null);
@@ -291,21 +322,40 @@ export function TvShell() {
         return;
       }
 
+      if (
+        !cleanedToken &&
+        !cleanedUrl.includes('localhost') &&
+        !cleanedUrl.includes('127.0.0.1')
+      ) {
+        setLibraryLevels([]);
+        setLibraryError(
+          'Chưa nhập MEDIA_TOKEN — vào trang Phụ huynh → Cài đặt → Thư viện Video nội bộ để nhập Token.',
+        );
+        setLibraryLoading(false);
+        return;
+      }
+
       setLibraryLoading(true);
       setLibraryError(null);
       try {
-        const lib = await fetchMediaLibraryApi(cleanedUrl, serverToken);
+        const lib = await fetchMediaLibraryApi(cleanedUrl, cleanedToken);
         setLibraryLevels(lib.levels);
         setSelectedLevelId((prev) => {
           if (prev && lib.levels.some((l) => l.id === prev)) return prev;
           return lib.levels[0]?.id ?? '';
         });
       } catch (error) {
-        setLibraryError(
-          error instanceof Error
-            ? error.message
-            : 'Không tải được thư viện video từ Ubuntu Media Server.',
-        );
+        if (error instanceof MediaApiError && error.status === 401) {
+          setLibraryError(
+            'Chưa nhập hoặc sai MEDIA_TOKEN — vào trang Phụ huynh → Cài đặt → Thư viện Video nội bộ để điền Token.',
+          );
+        } else {
+          setLibraryError(
+            error instanceof Error
+              ? error.message
+              : 'Không tải được thư viện video từ Ubuntu Media Server.',
+          );
+        }
       } finally {
         setLibraryLoading(false);
       }
@@ -498,7 +548,7 @@ export function TvShell() {
     const mediaUrl = (household.media_server_url ?? '').trim();
     const mediaToken = (household.media_server_token ?? '').trim();
 
-    if (mediaUrl) {
+    if (mediaUrl && mediaToken) {
       try {
         const lanRes = await triggerLanTvPowerOffApi(mediaUrl, mediaToken);
         setPowerOffStatus(
@@ -507,10 +557,11 @@ export function TvShell() {
         );
         return;
       } catch (error) {
-        // Nếu là 403 (nhà anh em dùng MEDIA_VIEWER_TOKEN chỉ xem Little Fox) -> rơi xuống SmartThings riêng của nhà họ
-        const isViewerForbidden =
-          error instanceof MediaApiError && error.status === 403;
-        if (!isViewerForbidden && !household.smartthings_device_id) {
+        // Nếu là 401/403 (thiếu quyền Admin hoặc nhà anh em dùng MEDIA_VIEWER_TOKEN) -> rơi xuống SmartThings / chế độ khóa đen
+        const isAuthFallback =
+          error instanceof MediaApiError &&
+          (error.status === 401 || error.status === 403);
+        if (!isAuthFallback && !household.smartthings_device_id) {
           setPowerOffStatus(
             error instanceof Error
               ? `Lỗi tắt TV qua LAN (${mediaUrl}): ${error.message}`
@@ -569,8 +620,13 @@ export function TvShell() {
       if (inQuietHoursNow) {
         setQuietBypassUntilMs(Date.now() + 15 * 60_000);
       }
-      timer.unlockHardLock();
-      showToast('Phụ huynh đã mở khóa TV từ xa!');
+      if (timer.isLimitReached) {
+        void timer.grantBonusMinutes(15, true);
+        showToast('Phụ huynh đã mở khóa & gia hạn thêm +15 phút xem TV!');
+      } else {
+        timerUnlockHardLock();
+        showToast('Phụ huynh đã mở khóa TV từ xa!');
+      }
     },
     onAddBonus: (minutes) => {
       setPowerOffOpen(false);
@@ -645,12 +701,12 @@ export function TvShell() {
         event.preventDefault();
         event.stopPropagation();
         if (
-          !timer.hardLockOpen &&
+          !timerHardLockOpen &&
           !pinModalOpen &&
           !powerOffOpen &&
           !exitConfirmOpen
         ) {
-          timer.triggerSoftWarn();
+          timerTriggerSoftWarn();
         }
         return;
       }
@@ -661,13 +717,22 @@ export function TvShell() {
         setPinModalOpen(false);
         setParentActionsOpen(false);
         setExitConfirmOpen(false);
-        timer.triggerHardLock('dev');
+        timerTriggerHardLock('dev');
       }
     };
 
     window.addEventListener('keydown', handleGlobalDevKeys, true);
     return () => window.removeEventListener('keydown', handleGlobalDevKeys, true);
-  }, [demoMode, householdId, timer, pinModalOpen, powerOffOpen, exitConfirmOpen]);
+  }, [
+    demoMode,
+    householdId,
+    timerHardLockOpen,
+    timerTriggerSoftWarn,
+    timerTriggerHardLock,
+    pinModalOpen,
+    powerOffOpen,
+    exitConfirmOpen,
+  ]);
 
   const handlePaired = useCallback((pairedHousehold: HouseholdConfig) => {
     window.localStorage.setItem(HOUSEHOLD_STORAGE_KEY, pairedHousehold.id);
@@ -1253,6 +1318,7 @@ export function TvShell() {
 
       <PowerOffOverlay
         open={powerOffOpen}
+        pinModalOpen={pinModalOpen}
         statusMessage={powerOffStatus}
         completed={powerOffCompleted}
         onCountdownDone={() => void executePowerOffCommand()}

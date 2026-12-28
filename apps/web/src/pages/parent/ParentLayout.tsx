@@ -65,9 +65,25 @@ export function ParentLayout() {
   );
   const [loading, setLoading] = useState<boolean>(Boolean(householdId));
   const [activeTab, setActiveTab] = useState<ParentTab>('dashboard');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(
     null,
   );
+
+  // Tự động cuộn lên đầu trang khi đăng nhập hoặc đổi Tab trên di động
+  useEffect(() => {
+    try {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+  }, [activeTab, householdId, demoMode]);
+
+  // Làm mới đồng hồ kiểm tra trạng thái TV Online / Đang chờ mỗi 30 giây
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -253,7 +269,7 @@ export function ParentLayout() {
 
   const isRecentlyActive =
     Boolean(household.last_active_at) &&
-    Date.now() - Date.parse(household.last_active_at as string) < 120_000;
+    nowMs - Date.parse(household.last_active_at as string) < 120_000;
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-24">

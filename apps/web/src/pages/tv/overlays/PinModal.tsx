@@ -59,17 +59,29 @@ export function PinModal({
   const clearTimeoutRef = useRef<number | null>(null);
   const pinRef = useRef(pin);
   pinRef.current = pin;
+  // Chống gọi đúp onSuccess() khi nhập số thứ 4 và nhấn OK liên tiếp trong < 150ms
+  const verifiedLockRef = useRef(false);
+  // Chống rò sự kiện Enter từ màn hình HardLockOverlay/PowerOffOverlay sang nút pin-key-1
+  const openedAtRef = useRef(0);
 
   useEffect(() => {
     if (!open) {
       setPin('');
+      pinRef.current = '';
       setErrorMsg(null);
       setShaking(false);
+      verifiedLockRef.current = false;
+      if (verifyTimeoutRef.current) window.clearTimeout(verifyTimeoutRef.current);
+      if (clearTimeoutRef.current) window.clearTimeout(clearTimeoutRef.current);
       return;
     }
-    setPin(initialDigit && /^[0-9]$/.test(initialDigit) ? initialDigit : '');
+    const init = initialDigit && /^[0-9]$/.test(initialDigit) ? initialDigit : '';
+    setPin(init);
+    pinRef.current = init;
     setErrorMsg(null);
     setShaking(false);
+    verifiedLockRef.current = false;
+    openedAtRef.current = Date.now();
   }, [open, initialDigit]);
 
   useEffect(() => {
@@ -81,6 +93,8 @@ export function PinModal({
 
   const verifyPinCode = useCallback(
     (candidate: string) => {
+      if (verifiedLockRef.current) return;
+
       if (candidate.length < PIN_LENGTH) {
         setErrorMsg(`Vui lòng nhập đủ ${PIN_LENGTH} chữ số mã PIN.`);
         setShaking(true);
@@ -89,6 +103,7 @@ export function PinModal({
         return;
       }
 
+      verifiedLockRef.current = true;
       if (verifyTimeoutRef.current) {
         window.clearTimeout(verifyTimeoutRef.current);
       }
@@ -96,6 +111,7 @@ export function PinModal({
       verifyTimeoutRef.current = window.setTimeout(() => {
         if (candidate === expectedPin) {
           setPin('');
+          pinRef.current = '';
           setErrorMsg(null);
           onSuccess();
         } else {
@@ -106,7 +122,9 @@ export function PinModal({
           }
           clearTimeoutRef.current = window.setTimeout(() => {
             setPin('');
+            pinRef.current = '';
             setShaking(false);
+            verifiedLockRef.current = false;
           }, 550);
         }
       }, 100);
@@ -116,22 +134,26 @@ export function PinModal({
 
   const appendDigit = useCallback(
     (digit: string) => {
+      if (verifiedLockRef.current) return;
+      const cur = pinRef.current;
+      if (cur.length >= PIN_LENGTH) return;
+      const next = cur + digit;
+      pinRef.current = next;
       setErrorMsg(null);
-      setPin((prev) => {
-        if (prev.length >= PIN_LENGTH) return prev;
-        const next = prev + digit;
-        if (next.length === PIN_LENGTH) {
-          verifyPinCode(next);
-        }
-        return next;
-      });
+      setPin(next);
+      if (next.length === PIN_LENGTH) {
+        verifyPinCode(next);
+      }
     },
     [verifyPinCode],
   );
 
   const deleteLastDigit = useCallback(() => {
+    if (verifiedLockRef.current) return;
+    const next = pinRef.current.slice(0, -1);
+    pinRef.current = next;
     setErrorMsg(null);
-    setPin((prev) => prev.slice(0, -1));
+    setPin(next);
   }, []);
 
   // Điều hướng 100% bàn phím số ảo 3×4 bằng D-Pad (Arrow + Enter)
@@ -239,6 +261,7 @@ export function PinModal({
         <div className="grid grid-cols-3 gap-3.5">
           {KEYPAD_ROWS.flat().map((item) => {
             const handlePress = () => {
+              if (Date.now() - openedAtRef.current < 120) return;
               if (item.value === 'DELETE') {
                 deleteLastDigit();
               } else if (item.value === 'OK') {

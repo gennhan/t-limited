@@ -13,6 +13,10 @@
     "dev:worker": "npm --workspace=apps/worker run dev",
     "deploy:worker": "npm --workspace=apps/worker run deploy",
     "dev:media": "npm --workspace=apps/media-server run dev",
-    "build:media": "npm --workspace=apps/media-server run build"
+    "build:media": "npm --workspace=apps/media-server run build",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }
