@@ -1,0 +1,20 @@
+{
+  "name": "KidSafe TV — Phụ huynh",
+  "short_name": "KidSafe",
+  "description": "Quản lý nội dung an toàn, thời gian xem và điều khiển TV từ xa cho gia đình",
+  "start_url": "/parent",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

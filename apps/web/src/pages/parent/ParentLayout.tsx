@@ -42,6 +42,16 @@ type ParentTab = 'dashboard' | 'channels' | 'settings';
 
 export function ParentLayout() {
   const [demoMode, setDemoMode] = useState(false);
+
+  // Đăng ký Service Worker tối giản chỉ riêng cho /parent để cài thành ứng dụng PWA trên Android/iOS
+  useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // Bỏ qua nếu trình duyệt chặn SW
+      });
+    }
+  }, []);
+
   const [householdId, setHouseholdId] = useState<string | null>(() =>
     isSupabaseConfigured
       ? window.localStorage.getItem(PARENT_SESSION_KEY)
