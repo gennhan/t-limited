@@ -64,10 +64,13 @@ export function saveEpisodeProgress(params: {
   const safeDuration = Number.isFinite(params.duration) && params.duration > 0 ? params.duration : 0;
   const safeTime = Number.isFinite(params.currentTime) && params.currentTime >= 0 ? params.currentTime : 0;
 
-  const isCompleted =
+  const reachedEnd =
     Boolean(params.forceCompleted) ||
-    Boolean(prev?.completed) ||
-    (safeDuration > 10 && safeTime / safeDuration >= 0.85);
+    (safeDuration > 10 && safeTime / safeDuration >= 0.9);
+
+  // Nếu người dùng tua lùi hoặc xem lại ở đoạn giữa tập (> 5s và < 90%) thì coi là đang xem dở để Auto-Resume đúng vị trí.
+  // Nếu mới mở < 5s rồi thoát ngay thì giữ nguyên trạng thái đã xem trước đó.
+  const isCompleted = reachedEnd || (Boolean(prev?.completed) && safeTime < 5);
 
   const now = Date.now();
 

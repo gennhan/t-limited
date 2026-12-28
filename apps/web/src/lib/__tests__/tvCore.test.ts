@@ -5,6 +5,11 @@ import {
   formatWatchedSummary,
   isWithinQuietHours,
 } from '../../data/mockData';
+import {
+  getRecentSeriesItems,
+  saveEpisodeProgress,
+} from '../libraryProgress';
+import type { LibraryLevel } from '../../types/tv';
 import { normalizeMediaServerUrl } from '../mediaApi';
 import { normalizeTvKey } from '../tizenKeys';
 
@@ -95,5 +100,90 @@ describe('format helpers', () => {
       'http://192.168.1.10:3456',
     );
     expect(normalizeMediaServerUrl('   ')).toBe('');
+  });
+});
+
+describe('libraryProgress (Auto-Resume & Completed state)', () => {
+  const sampleLevels: LibraryLevel[] = [
+    {
+      id: 'lv2',
+      name: 'Level 2',
+      relativePath: 'Level 2',
+      seriesCount: 1,
+      series: [
+        {
+          id: 's1',
+          levelName: 'Level 2',
+          name: 'Magic_Marker',
+          relativePath: 'Level 2/Magic_Marker',
+          coverUrl: '/cover.jpg',
+          episodeCount: 2,
+          episodes: [
+            {
+              id: 'ep1',
+              title: 'Ep 1',
+              fileName: 'ep1.mp4',
+              relativePath: 'Level 2/Magic_Marker/ep1.mp4',
+              streamUrl: '/stream1',
+              thumbUrl: '/thumb1',
+              subtitleUrl: null,
+            },
+            {
+              id: 'ep2',
+              title: 'Ep 2',
+              fileName: 'ep2.mp4',
+              relativePath: 'Level 2/Magic_Marker/ep2.mp4',
+              streamUrl: '/stream2',
+              thumbUrl: '/thumb2',
+              subtitleUrl: null,
+            },
+          ],
+        },
+      ],
+    },
+  ];
+
+  it('gợi ý tập tiếp theo khi xem xong >= 90%, nhưng khôi phục đúng vị trí nếu tua lùi về giữa tập', () => {
+    const mem = new Map<string, string>();
+    const prevWin = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => mem.get(k) ?? null,
+        setItem: (k: string, v: string) => mem.set(k, v),
+        removeItem: (k: string) => mem.delete(k),
+      },
+    };
+
+    try {
+      // 1. Xem đến 95% -> đánh dấu hoàn thành & gợi ý Tập 2
+      const doneStore = saveEpisodeProgress({
+        seriesId: 's1',
+        episodeId: 'ep1',
+        episodeTitle: 'Ep 1',
+        currentTime: 86,
+        duration: 90,
+      });
+      expect(doneStore.episodes.ep1.completed).toBe(true);
+      const recentDone = getRecentSeriesItems(sampleLevels, doneStore);
+      expect(recentDone[0].episode.id).toBe('ep2');
+      expect(recentDone[0].isNextEpisode).toBe(true);
+
+      // 2. Tua lùi về 29s -> bỏ dính completed để Xem tiếp gần đây & Auto-Resume giữ đúng Tập 1 ở 29s
+      const rewoundStore = saveEpisodeProgress({
+        seriesId: 's1',
+        episodeId: 'ep1',
+        episodeTitle: 'Ep 1',
+        currentTime: 29,
+        duration: 90,
+      });
+      expect(rewoundStore.episodes.ep1.completed).toBe(false);
+      expect(rewoundStore.episodes.ep1.currentTime).toBe(29);
+      const recentRewound = getRecentSeriesItems(sampleLevels, rewoundStore);
+      expect(recentRewound[0].episode.id).toBe('ep1');
+      expect(recentRewound[0].isNextEpisode).toBe(false);
+      expect(recentRewound[0].currentTime).toBe(29);
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWin;
+    }
   });
 });
